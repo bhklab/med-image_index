@@ -13,11 +13,15 @@ dependencies = [
     "med-imagenet",
     "med-imagetools",
     "pandera>=0.30.1",
+    "pyyaml",
 ]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/imgindex"]
 
 [tool.uv.sources]
-med-imagetools = { git = "https://github.com/bhklab/med-imagetools.git", rev = "JoshuaSiraj/nifti-index" }
-med-imagenet = { git = "https://github.com/bhklab/med-imagenet.git", rev = "DeclanKorda/add-more-sources"}
+med-imagetools = { git = "https://github.com/bhklab/med-imagetools.git", rev = "8ed570714bfa46c565e4d3d95746376389202d53" }
+med-imagenet = { git = "https://github.com/bhklab/med-imagenet.git", rev = "c87be6ebc3ceedb32c1f80b8d9035be787ccfc65" }
+
+[tool.ruff]
+line-length = 88

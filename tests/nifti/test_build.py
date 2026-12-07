@@ -1,0 +1,326 @@
+"""Build an index from a synthetic member list. Nothing is downloaded."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from imgindex.model import validate_index
+from imgindex.nifti.build import BuildError, build_index
+from imgindex.nifti.config import load_config
+from imgindex.nifti.listing import Listing
+
+LICENCE = """
+licence:
+  spdx: CC-BY-4.0
+  evidence_url: https://example.com/licence
+  checked_on: 2026-12-07
+"""
+
+
+def _config(tmp_path: Path, body: str):
+    path = tmp_path / "collection.yaml"
+    path.write_text(body, encoding="utf-8")
+    return load_config(path)
+
+
+def _listing(members: list[str]) -> Listing:
+    return Listing(
+        members=members,
+        sha256="abc",
+        listed_at="2026-12-07T00:00:00+00:00",
+        pins=[{"source": "zenodo", "record_id": "1"}],
+    )
+
+
+def _files(mapping: dict[str, str]):
+    def fetch(cfg, member_id: str, dest_dir: Path) -> Path:
+        destination = Path(dest_dir)
+        target = destination / member_id
+        target.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            target.write_text(mapping[member_id], encoding="utf-8")
+        except KeyError as exc:
+            raise AssertionError(f"unexpected fetch of {member_id}") from exc
+        return target
+
+    return fetch
+
+
+def test_totalsegmentator_style_index(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    subjects = ["s0001", "s0002"]
+    rois = ["liver", "spleen", "kidney"]
+    members = []
+    for subject in subjects:
+        root = f"Totalsegmentator_dataset_v300/{subject}"
+        members.append(f"{root}/ct.nii.gz")
+        members.extend(f"{root}/segmentations/{roi}.nii.gz" for roi in rois)
+    cfg = _config(
+        tmp_path,
+        f"""
+name: Totalsegmentator
+category: human
+description: TotalSegmentator v3
+source:
+  source: zenodo
+  file_type: nifti
+  record_id: "22688904"
+{LICENCE}
+patterns:
+  scan: Totalsegmentator_dataset_v300/{{ImageID}}/ct.nii.gz
+  mask: Totalsegmentator_dataset_v300/{{ImageID}}/segmentations/{{ROIName}}.nii.gz
+modality:
+  constant: CT
+body_part: whole body
+roi_names:
+  placeholder: ROIName
+metadata:
+  file: Totalsegmentator_dataset_v300/meta.csv
+  format: csv
+  sep: ";"
+  join:
+    index_col: ImageID
+    metadata_col: image_id
+    extract: 'id:(s\\d+)'
+  keep: [age, sex]
+  rename:
+    sex: PatientSex
+""",
+    )
+    monkeypatch.setattr(
+        "imgindex.nifti.build.fetch_member",
+        _files(
+            {
+                "Totalsegmentator_dataset_v300/meta.csv": (
+                    "image_id;age;sex\nid:s0001;50;M\nid:s0002;60;F\nid:s0099;70;X\n"
+                )
+            }
+        ),
+    )
+    result = build_index(cfg, _listing(members), tmp_path / "build")
+    index = result.index
+    assert validate_index(index, "nifti") is not None
+    assert list(index.columns[:7]) == [
+        "SampleID",
+        "Modality",
+        "file_type",
+        "filepath",
+        "BodyPartExamined",
+        "ROINames",
+        "ImageID",
+    ]
+    assert "ROIName" not in index.columns
+    assert list(index.columns[-2:]) == ["age", "PatientSex"]
+
+    scans = index[index["file_type"] == "scan"]
+    masks = index[index["file_type"] == "mask"]
+    assert len(scans) == 2
+    assert len(masks) == 6
+    assert set(scans["Modality"]) == {"CT"}
+    assert set(masks["Modality"]) == {"SEG"}
+    assert set(scans["SampleID"]) == {"s0001", "s0002"}
+    assert set(masks["SampleID"]) == {"s0001", "s0002"}
+    assert scans["ROINames"].isna().all()
+    assert set(masks["ROINames"]) == set(rois)
+    assert set(index["BodyPartExamined"]) == {"whole body"}
+    ages = {
+        sample: int(age)
+        for sample, age in scans[["SampleID", "age"]].itertuples(index=False)
+    }
+    assert ages == {"s0001": 50, "s0002": 60}
+    assert result.metadata_unmatched == ["s0099"]
+    assert result.unmatched == []
+    assert result.non_nifti == 0
+    assert result.duplicates.empty
+
+
+def test_amos_style_ranges_and_labels(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    members = [
+        "amos22/imagesTr/amos_0500.nii.gz",
+        "amos22/labelsTr/amos_0500.nii.gz",
+        "amos22/imagesTr/amos_0501.nii.gz",
+        "amos22/labelsTr/amos_0501.nii.gz",
+    ]
+    cfg = _config(
+        tmp_path,
+        f"""
+name: AMOS
+category: human
+source:
+  source: zenodo
+  file_type: nifti
+  record_id: "1"
+{LICENCE}
+patterns:
+  scan: amos22/imagesTr/amos_{{ImageID:d}}.nii.gz
+  mask: amos22/labelsTr/amos_{{ImageID:d}}.nii.gz
+modality:
+  placeholder: ImageID
+  ranges:
+    - min: 0
+      max: 500
+      value: CT
+    - min: 501
+      value: MR
+body_part: ABDOMEN
+roi_names:
+  labels_file: amos22/dataset.json
+  key: labels
+  exclude: [background]
+  sep: ", "
+""",
+    )
+    monkeypatch.setattr(
+        "imgindex.nifti.build.fetch_member",
+        _files(
+            {
+                "amos22/dataset.json": (
+                    '{"labels": {"0": "background", "1": "liver", "2": "spleen"}}'
+                )
+            }
+        ),
+    )
+    result = build_index(cfg, _listing(members), tmp_path / "build")
+    index = result.index
+    scans = index[index["file_type"] == "scan"].set_index("SampleID")
+    masks = index[index["file_type"] == "mask"]
+    assert scans.loc["500", "Modality"] == "CT"
+    assert scans.loc["501", "Modality"] == "MR"
+    assert set(masks["Modality"]) == {"SEG"}
+    assert set(masks["ROINames"]) == {"liver, spleen"}
+    assert scans["ROINames"].isna().all()
+    assert set(index["BodyPartExamined"]) == {"ABDOMEN"}
+    assert set(index["ImageID"]) == {"500", "501"}
+    assert result.metadata_unmatched == []
+
+
+def test_archive_stem_twins_anchored_pattern_builds(tmp_path: Path) -> None:
+    members = [
+        "labels.tar/s0001/ct.nii.gz",
+        "s0001/ct.nii.gz",
+        "labels.tar/s0002/ct.nii.gz",
+        "s0002/ct.nii.gz",
+    ]
+    cfg = _config(
+        tmp_path,
+        f"""
+name: Loose
+category: human
+source:
+  source: http
+  file_type: nifti
+  url: https://example.com/labels.tar.gz
+{LICENCE}
+patterns:
+  scan: "{{ImageID}}/ct.nii.gz"
+modality:
+  constant: CT
+roi_names:
+  constant: liver
+""",
+    )
+    result = build_index(cfg, _listing(members), tmp_path / "build")
+    assert sorted(result.index["filepath"]) == ["s0001/ct.nii.gz", "s0002/ct.nii.gz"]
+    assert result.duplicates.empty
+
+
+def test_duplicate_normalized_placeholders(tmp_path: Path) -> None:
+    members = [
+        "amos22/imagesTr/amos_0007.nii.gz",
+        "amos22/imagesTr/amos_007.nii.gz",
+    ]
+    cfg = _config(
+        tmp_path,
+        f"""
+name: Normalized
+category: human
+source:
+  source: zenodo
+  file_type: nifti
+  record_id: "1"
+{LICENCE}
+patterns:
+  scan: amos22/imagesTr/amos_{{ImageID:d}}.nii.gz
+modality:
+  constant: CT
+roi_names:
+  constant: liver
+""",
+    )
+    with pytest.raises(BuildError, match="placeholder") as caught:
+        build_index(cfg, _listing(members), tmp_path / "build")
+    assert len(caught.value.duplicates) == 2
+
+
+def test_excluded_and_non_nifti_counts(tmp_path: Path) -> None:
+    members = [
+        "data/s0001/ct.nii.gz",
+        "data/s0002/ct.nii.gz",
+        "data/s0002/notes.txt",
+        "data/readme.txt",
+        "data/s0001/notes.json",
+        "other/stray.nii.gz",
+        "data/s0004/ct.nii",
+    ]
+    cfg = _config(
+        tmp_path,
+        f"""
+name: Filtered
+category: phantom
+source:
+  source: zenodo
+  file_type: nifti
+  record_id: "1"
+{LICENCE}
+patterns:
+  scan: data/{{ImageID}}/ct.nii.gz
+modality:
+  constant: CT
+body_part: null
+roi_names:
+  constant: phantom
+exclude:
+  - glob: "data/s0002/*"
+    reason: held-out test split
+""",
+    )
+    result = build_index(cfg, _listing(members), tmp_path / "build")
+    assert result.excluded == [
+        "data/s0002/ct.nii.gz",
+        "data/s0002/notes.txt",
+    ]
+    assert result.non_nifti == 2
+    assert set(result.unmatched) == {"other/stray.nii.gz", "data/s0004/ct.nii"}
+    assert set(result.index["SampleID"]) == {"s0001"}
+    assert result.index["BodyPartExamined"].isna().all()
+
+
+def test_modality_miss_names_the_file(tmp_path: Path) -> None:
+    cfg = _config(
+        tmp_path,
+        f"""
+name: Unruled
+category: human
+source:
+  source: zenodo
+  file_type: nifti
+  record_id: "1"
+{LICENCE}
+patterns:
+  scan: "p/{{ImageID}}.nii.gz"
+modality:
+  placeholder: ImageID
+  values:
+    "^[0-9]+$": CT
+roi_names:
+  constant: lesion
+""",
+    )
+    listing = _listing(["p/abc.nii.gz"])
+    with pytest.raises(BuildError, match="p/abc.nii.gz"):
+        build_index(cfg, listing, tmp_path / "build")

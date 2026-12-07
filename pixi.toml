@@ -19,6 +19,8 @@ hf-xet = ">=1.5.2,<2"
 
 [pypi-dependencies]
 med-image-index = { path = ".", editable = true }
+med-imagenet = { git = "https://github.com/bhklab/med-imagenet.git", rev = "c87be6ebc3ceedb32c1f80b8d9035be787ccfc65" }
+med-imagetools = { git = "https://github.com/bhklab/med-imagetools.git", rev = "8ed570714bfa46c565e4d3d95746376389202d53" }
 nbia-toolkit = { git = "https://github.com/bhklab/nbia-toolkit.git", branch = "project/med-imagenet-indexing" }
 tcia_utils = "<3.2.0"
 openpyxl = ">=3.1.5, <4"
@@ -26,3 +28,10 @@ pyarrow = ">=15, <22"
 tabulate = ">=0.10.0, <0.11"
 pydicom = ">= 2.4.5"
 huggingface_hub = ">= 1.26.0"
+pyyaml = ">=6"
+pytest = ">=8"
+simpleitk = ">=2.3"
+ruff = ">=0.8"
+
+[tasks]
+test = "pytest tests -q"
