@@ -114,7 +114,7 @@ Fields (sketch, final names are the builder's call):
 2. Write `source` (pinned) and run the listing step.
 3. Inspect the member list; write `patterns`, `modality`, `body_part`, `roi_names`, `metadata`.
 4. Run the runner; read the report; iterate until unmatched/orphan counts are explained (fixed, or excluded with a reason).
-5. Open a GitHub PR on `med-image_index` with the config, report, and the built `indexed_datasets/<Collection>/` (or a link to an HF PR branch, see open items). Do not push to the HF index.
+5. Open a GitHub PR on `med-image_index` with the config and report. The built `indexed_datasets/<Collection>/` stays local for the reviewer. Do not push to the HF index.
 
 ### First tests
 
@@ -130,11 +130,8 @@ The test runs are carried out by xAI's Grok Build CLI (`grok`) following `SKILL.
 - Path-only indexing for all NIfTI collections; computed features dropped.
 - All 15 NIfTI collections are re-run through the runner before the DOI snapshot.
 - The test indexing runs are done by Grok (2026-12-07).
-
-## Open (theirs)
-
-- Does Totalsegmentator v3 replace the v2 collection in the index, or sit alongside it under a new name?
-- Where the built Parquet goes for review: committed in the GitHub PR, or pushed to an HF PR branch and linked.
+- Totalsegmentator v3 **replaces** the v2 collection (same collection name, `Totalsegmentator`); the review report's diff section shows v2 → v3 (2026-12-07).
+- **Reviews stay local for now** (2026-12-07). The runner writes the built collection to a local `indexed_datasets/` (git-ignored) and the report to `reviews/<Collection>.md`; nothing is pushed to Hugging Face. The agent's PR on GitHub carries the config and report only.
 
 ## Left to the builder
 
