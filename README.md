@@ -10,18 +10,17 @@ Data is stored on [Hugging Face Hub](https://huggingface.co/datasets/BruhJosh/me
 pixi install
 ```
 
-## Adding a new collection
+## Adding a NIfTI collection
 
-Follow the step-by-step guide in **[docs/UPDATING_INDEX.md](docs/UPDATING_INDEX.md)**. The [LiverHCCSeg notebook](notebooks/LiverHCCSeg.ipynb) is a runnable reference example.
+NIfTI collections are indexed from the source's remote file listing, without downloading the images. Each collection has a config, `collections/<Name>/collection.yaml`, and one command builds it:
 
-In short:
+```bash
+pixi run index-nifti <Name>
+```
 
-1. Download the latest `indexed_datasets` from HF Hub.
-2. Create a `source.json` describing where the data lives.
-3. Download and prepare the data locally.
-4. Run the `imgtools` crawler to generate `index.csv`.
-5. Validate with `pixi run validate <CollectionName>`.
-6. Open an HF Hub PR with the updated data and a GitHub PR referencing it.
+This writes `indexed_datasets/<Name>/` (`source.json`, Parquet, `provenance.json`) locally and a review report, `reviews/<Name>.md`. A person reviews the report before anything is published. Agents follow [`skills/index-nifti-collection/SKILL.md`](skills/index-nifti-collection/SKILL.md), which is also the config reference.
+
+The notebooks in `workflow/notebooks/` are the legacy per-collection procedure and are kept for history. [docs/UPDATING_INDEX.md](docs/UPDATING_INDEX.md) describes that older procedure.
 
 ## Validate the index
 

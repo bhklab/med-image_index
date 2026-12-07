@@ -1,0 +1,575 @@
+"""Render a review of one NIfTI index and spot-check file headers."""
+
+from __future__ import annotations
+
+import random
+import statistics
+from collections.abc import Iterable
+from dataclasses import dataclass
+from fnmatch import fnmatch
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
+import pyarrow.parquet as pq
+
+from imgindex.nifti.build import BuildResult
+from imgindex.nifti.config import CollectionConfig, RoiLabelsFile
+from imgindex.nifti.listing import Listing, _find_member
+
+_EXAMPLE_LIMIT = 10
+_UNMATCHED_LIMIT = 20
+
+
+@dataclass(frozen=True)
+class SpotCheck:
+    """Header reads for a random sample of indexed files.
+
+    ``checks`` holds ``(member, kind, ok, detail)``. ``kind`` is ``scan`` or
+    ``mask``. ``detail`` is size×spacing when ``ok`` is true, otherwise the
+    error from that file.
+    """
+
+    checks: list[tuple[str, str, bool, str]]
+
+
+def render_report(
+    cfg: CollectionConfig,
+    listing: Listing,
+    result: BuildResult | None,
+    *,
+    published_dir: Path | None,
+    spotcheck: SpotCheck | None,
+    error: str | None = None,
+) -> str:
+    """Render the review as Markdown.
+
+    When ``error`` is set, the failure is placed first and only the sections
+    that can be filled from the remaining inputs are included.
+    """
+    parts = [_title(cfg, listing)]
+    if error is not None:
+        parts.append(_error_section(error))
+    parts.append(_source_section(cfg, listing))
+    if result is not None:
+        parts.append(_counts_section(cfg, result.index))
+        parts.append(_matching_section(cfg, listing, result))
+        parts.append(_linkage_section(cfg, result.index))
+        parts.append(_metadata_section(cfg, result.index, result.metadata_unmatched))
+    parts.append(_published_section(cfg, result, published_dir))
+    if spotcheck is not None:
+        parts.append(_spot_section(spotcheck))
+    body = "\n\n".join(part.strip("\n") for part in parts if part.strip())
+    return body + "\n"
+
+
+def write_report(
+    text: str,
+    cfg: CollectionConfig,
+    reviews_dir: str | Path = Path("reviews"),
+) -> Path:
+    """Write ``reviews/<name>.md`` and return its path."""
+    directory = Path(reviews_dir)
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / f"{cfg.name}.md"
+    payload = text if text.endswith("\n") else text + "\n"
+    path.write_text(payload, encoding="utf-8")
+    return path
+
+
+def run_spotcheck(
+    cfg: CollectionConfig,
+    result: BuildResult,
+    build_dir: str | Path,
+    n_scans: int = 3,
+    n_masks: int = 3,
+    seed: int = 0,
+) -> SpotCheck:
+    """Download a seeded sample of files and read each NIfTI header.
+
+    Candidates of each ``file_type`` are sorted before sampling so the seed
+    does not depend on row order. One bad file does not stop the rest.
+    """
+    rng = random.Random(seed)
+    chosen: list[tuple[str, str]] = []
+    for kind, count in (("scan", n_scans), ("mask", n_masks)):
+        paths = sorted(_filepaths(result.index, kind))
+        if count <= 0 or not paths:
+            continue
+        for member in rng.sample(paths, min(count, len(paths))):
+            chosen.append((member, kind))
+
+    downloader = cfg.source_obj.get_downloader()
+    destination = Path(build_dir) / "spotcheck"
+    destination.mkdir(parents=True, exist_ok=True)
+    checks = [
+        _check_member(downloader, destination, member, kind) for member, kind in chosen
+    ]
+    checks.sort(key=lambda item: (0 if item[1] == "scan" else 1, item[0]))
+    return SpotCheck(checks=checks)
+
+
+def _title(cfg: CollectionConfig, listing: Listing) -> str:
+    return (
+        f"# Review: {cfg.name}\n\n"
+        f"Listed {listing.listed_at}; "
+        f"members_sha256 {listing.sha256[:12]}; "
+        f"{len(listing.members)} members.\n\n"
+    )
+
+
+def _error_section(error: str) -> str:
+    return "## Build failed\n\n" + _fence(error.strip("\n")) + "\n\n"
+
+
+def _source_section(cfg: CollectionConfig, listing: Listing) -> str:
+    lines = ["## Source and licence", ""]
+    if listing.pins:
+        for pin in listing.pins:
+            fields = ", ".join(f"{key}={_plain(pin[key])}" for key in sorted(pin))
+            lines.append(f"- {fields}")
+    else:
+        lines.append("- no pins")
+    lines.append("")
+    licence = cfg.licence
+    if licence.spdx:
+        lines.append(f"- Licence: {licence.spdx}")
+    else:
+        lines.append(f"- Licence: none ({_plain(licence.note)})")
+    lines.append(f"- Evidence URL: {_plain(licence.evidence_url)}")
+    lines.append(f"- Checked on: {licence.checked_on.isoformat()}")
+    lines.append(f"- Citation: {_plain(cfg.citation)}")
+    lines.append(f"- Category: {cfg.category}")
+    lines.append(f"- Homepage: {_plain(cfg.homepage)}")
+    lines.append("")
+    return "\n".join(lines)
+
+
+def _counts_section(cfg: CollectionConfig, index: pd.DataFrame) -> str:
+    lines = ["## Counts", ""]
+    counts = _modality_counts(index)
+    lines.append("| Modality | Rows |")
+    lines.append("| --- | ---: |")
+    for modality in sorted(counts):
+        lines.append(f"| {_cell(modality)} | {counts[modality]} |")
+    lines.append("")
+    lines.append(f"Samples: {len(_sample_ids(index))}")
+    lines.append(f"Scans: {_kind_count(index, 'scan')}")
+    lines.append(f"Masks: {_kind_count(index, 'mask')}")
+    names = _roi_names(cfg, index)
+    lines.append(f"Distinct ROI names: {len(names)}")
+    lines.append("")
+    lines.append("<details>")
+    lines.append("<summary>ROI names</summary>")
+    lines.append("")
+    if names:
+        lines.extend(f"- {name}" for name in names)
+    else:
+        lines.append("none")
+    lines.append("")
+    lines.append("</details>")
+    lines.append("")
+    return "\n".join(lines)
+
+
+def _matching_section(
+    cfg: CollectionConfig, listing: Listing, result: BuildResult
+) -> str:
+    lines = ["## Matching", ""]
+    unmatched = sorted(str(member) for member in result.unmatched)
+    lines.extend(
+        _labeled_examples("Unmatched NIfTI members", unmatched, limit=_UNMATCHED_LIMIT)
+    )
+    lines.append(f"Non-NIfTI members ignored: {result.non_nifti}")
+    lines.append("")
+    lines.append(f"Excluded: {len(result.excluded)}")
+    if cfg.exclude:
+        lines.append("")
+        for rule in cfg.exclude:
+            removed = sum(
+                1 for member in listing.members if fnmatch(str(member), rule.glob)
+            )
+            reason = " ".join(rule.reason.split())
+            lines.append(f"- `{rule.glob}` ({reason}): {removed}")
+    lines.append("")
+    return "\n".join(lines)
+
+
+def _linkage_section(cfg: CollectionConfig, index: pd.DataFrame) -> str:
+    scan_ids, mask_ids, counts = _linkage_facts(index)
+    lines = ["## Linkage", ""]
+    if cfg.patterns.mask is not None:
+        lines.extend(
+            _labeled_examples(
+                "Scans with no mask",
+                _paths_for(index, "scan", scan_ids - mask_ids),
+                limit=_EXAMPLE_LIMIT,
+            )
+        )
+    lines.extend(
+        _labeled_examples(
+            "Masks with no scan",
+            _paths_for(index, "mask", mask_ids - scan_ids),
+            limit=_EXAMPLE_LIMIT,
+        )
+    )
+    lines.extend(_outlier_lines(counts))
+    return "\n".join(lines)
+
+
+def _metadata_section(
+    cfg: CollectionConfig,
+    index: pd.DataFrame,
+    metadata_unmatched: list[str],
+) -> str:
+    meta = cfg.metadata
+    if meta is None:
+        return ""
+    renamed = [meta.rename.get(column, column) for column in meta.keep]
+    matched, unmatched = _joined_key_sets(index, meta.join.index_col, renamed)
+    examples = sorted({str(item) for item in metadata_unmatched})
+    lines = [
+        "## Metadata join",
+        "",
+        f"Index keys matched: {len(matched)}",
+    ]
+    lines.extend(
+        _labeled_examples("Index keys unmatched", unmatched, limit=_EXAMPLE_LIMIT)
+    )
+    lines.extend(
+        _labeled_examples(
+            "Metadata keys with no index match",
+            examples,
+            limit=_EXAMPLE_LIMIT,
+        )
+    )
+    listed = ", ".join(renamed) if renamed else "none"
+    lines.append(f"Joined columns: {listed}")
+    lines.append("")
+    return "\n".join(lines)
+
+
+def _published_section(
+    cfg: CollectionConfig,
+    result: BuildResult | None,
+    published_dir: Path | None,
+) -> str:
+    lines = ["## Compared with the published collection", ""]
+    parquet_dir = _published_parquet(published_dir, cfg.name)
+    if parquet_dir is None:
+        lines.append(f"No published collection named {cfg.name}.")
+        lines.append("")
+        return "\n".join(lines)
+    if result is None:
+        lines.append(
+            "Index was not built, so the published collection was not compared."
+        )
+        lines.append("")
+        return "\n".join(lines)
+
+    before = _read_published(parquet_dir)
+    after = result.index
+    before_counts = _modality_counts(before)
+    after_counts = _modality_counts(after)
+    lines.append("| Modality | Before | After |")
+    lines.append("| --- | ---: | ---: |")
+    for modality in sorted(set(before_counts) | set(after_counts)):
+        lines.append(
+            f"| {_cell(modality)} | {before_counts.get(modality, 0)} "
+            f"| {after_counts.get(modality, 0)} |"
+        )
+    lines.append("")
+    before_ids = _sample_ids(before)
+    after_ids = _sample_ids(after)
+    lines.append(f"Samples: {len(before_ids)} → {len(after_ids)}")
+    lines.append("")
+    lines.extend(
+        _labeled_examples(
+            "SampleIDs added",
+            sorted(after_ids - before_ids),
+            limit=_EXAMPLE_LIMIT,
+        )
+    )
+    lines.extend(
+        _labeled_examples(
+            "SampleIDs removed",
+            sorted(before_ids - after_ids),
+            limit=_EXAMPLE_LIMIT,
+        )
+    )
+    added_columns = sorted(set(map(str, after.columns)) - set(map(str, before.columns)))
+    removed_columns = sorted(
+        set(map(str, before.columns)) - set(map(str, after.columns))
+    )
+    lines.append(
+        "Columns added: " + (", ".join(added_columns) if added_columns else "none")
+    )
+    lines.append(
+        "Columns removed: "
+        + (", ".join(removed_columns) if removed_columns else "none")
+    )
+    lines.append("")
+    return "\n".join(lines)
+
+
+def _spot_section(spotcheck: SpotCheck) -> str:
+    lines = ["## Spot check", ""]
+    if not spotcheck.checks:
+        lines.append("No files checked.")
+        lines.append("")
+        return "\n".join(lines)
+    lines.append("| Member | Kind | Result |")
+    lines.append("| --- | --- | --- |")
+    for member, kind, ok, detail in spotcheck.checks:
+        result = f"ok {detail}" if ok else detail
+        lines.append(f"| {_cell(member)} | {_cell(kind)} | {_cell(result)} |")
+    lines.append("")
+    return "\n".join(lines)
+
+
+def _check_member(
+    downloader: Any,
+    destination: Path,
+    member: str,
+    kind: str,
+) -> tuple[str, str, bool, str]:
+    try:
+        downloader.download(destination, instance_ids=[member])
+        found = _find_member(destination, member)
+        if found is None:
+            raise FileNotFoundError(
+                f"spot check download did not produce {member} under {destination}"
+            )
+        return member, kind, True, _header_detail(found)
+    except Exception as exc:  # noqa: BLE001 — one bad file must not stop the sample
+        return member, kind, False, _error_detail(exc)
+
+
+def _header_detail(path: Path) -> str:
+    import SimpleITK as sitk
+
+    reader = sitk.ImageFileReader()
+    reader.SetFileName(str(path))
+    reader.ReadImageInformation()
+    size = _join_dims(reader.GetSize())
+    spacing = _join_dims(reader.GetSpacing())
+    return f"{size} × {spacing}"
+
+
+def _error_detail(exc: Exception) -> str:
+    message = " ".join(str(exc).split())
+    if not message:
+        return exc.__class__.__name__
+    if message.startswith(exc.__class__.__name__):
+        return message
+    return f"{exc.__class__.__name__}: {message}"
+
+
+def _join_dims(values: Iterable[object]) -> str:
+    parts: list[str] = []
+    for value in values:
+        number = float(value)
+        if number.is_integer():
+            parts.append(str(int(number)))
+        else:
+            parts.append(format(number, "g"))
+    return "×".join(parts)
+
+
+def _outlier_lines(counts: dict[str, int]) -> list[str]:
+    if not counts:
+        return _labeled_examples(
+            "Samples outside median ± 3·MAD", [], limit=_EXAMPLE_LIMIT
+        )
+    ordered = sorted(counts)
+    values = [counts[sample] for sample in ordered]
+    median = float(statistics.median(values))
+    # A MAD of 0 means at least half the samples share the median count, so
+    # median ± 3·MAD is a single point. List every count that is not that point.
+    mad = float(statistics.median([abs(value - median) for value in values]))
+    if mad == 0:
+        flagged = [sample for sample in ordered if counts[sample] != median]
+        title = (
+            "Samples whose mask count differs from the median "
+            f"(median {_format_stat(median)}, MAD 0)"
+        )
+    else:
+        low = median - 3 * mad
+        high = median + 3 * mad
+        flagged = [
+            sample
+            for sample in ordered
+            if counts[sample] < low or counts[sample] > high
+        ]
+        title = (
+            "Samples outside median ± 3·MAD "
+            f"(median {_format_stat(median)}, MAD {_format_stat(mad)})"
+        )
+    examples = [f"{sample}: {counts[sample]}" for sample in flagged]
+    return _labeled_examples(title, examples, limit=_EXAMPLE_LIMIT)
+
+
+def _linkage_facts(
+    index: pd.DataFrame,
+) -> tuple[set[str], set[str], dict[str, int]]:
+    scan_ids: set[str] = set()
+    mask_ids: set[str] = set()
+    counts: dict[str, int] = {}
+    if index.empty:
+        return scan_ids, mask_ids, counts
+    types = index["file_type"].astype(str)
+    samples = index["SampleID"].map(_blank_to_none)
+    for file_type, sample_id in zip(types, samples, strict=True):
+        if sample_id is None:
+            continue
+        counts.setdefault(sample_id, 0)
+        if file_type == "scan":
+            scan_ids.add(sample_id)
+        elif file_type == "mask":
+            mask_ids.add(sample_id)
+            counts[sample_id] += 1
+    return scan_ids, mask_ids, counts
+
+
+def _paths_for(index: pd.DataFrame, kind: str, sample_ids: set[str]) -> list[str]:
+    if not sample_ids or index.empty:
+        return []
+    paths: list[str] = []
+    types = index["file_type"].astype(str)
+    samples = index["SampleID"].map(_blank_to_none)
+    for filepath, file_type, sample_id in zip(
+        index["filepath"], types, samples, strict=True
+    ):
+        if file_type == kind and sample_id in sample_ids:
+            paths.append(str(filepath))
+    return sorted(paths)
+
+
+def _filepaths(index: pd.DataFrame, kind: str) -> list[str]:
+    if index.empty or "file_type" not in index.columns:
+        return []
+    subset = index.loc[index["file_type"].astype(str) == kind, "filepath"]
+    return [str(path) for path in subset.tolist()]
+
+
+def _joined_key_sets(
+    index: pd.DataFrame, index_col: str, columns: list[str]
+) -> tuple[list[str], list[str]]:
+    if index.empty or index_col not in index.columns:
+        return [], []
+    matched: set[str] = set()
+    seen: set[str] = set()
+    records = index.to_dict(orient="records")
+    for key, row in zip(index[index_col].map(_blank_to_none), records, strict=True):
+        if key is None:
+            continue
+        seen.add(key)
+        if not columns or any(not _is_missing(row.get(column)) for column in columns):
+            matched.add(key)
+    return sorted(matched), sorted(seen - matched)
+
+
+def _roi_names(cfg: CollectionConfig, index: pd.DataFrame) -> list[str]:
+    if "ROINames" not in index.columns:
+        return []
+    split = isinstance(cfg.roi_names, RoiLabelsFile)
+    names: set[str] = set()
+    for value in index["ROINames"].map(_blank_to_none):
+        if value is None:
+            continue
+        if split:
+            names.update(part.strip() for part in value.split(", ") if part.strip())
+        else:
+            names.add(value)
+    return sorted(names)
+
+
+def _modality_counts(index: pd.DataFrame) -> dict[str, int]:
+    if index.empty or "Modality" not in index.columns:
+        return {}
+    counts: dict[str, int] = {}
+    for value in index["Modality"].map(_blank_to_none):
+        if value is None:
+            continue
+        counts[value] = counts.get(value, 0) + 1
+    return counts
+
+
+def _sample_ids(index: pd.DataFrame) -> set[str]:
+    if index.empty or "SampleID" not in index.columns:
+        return set()
+    return {
+        value for value in index["SampleID"].map(_blank_to_none) if value is not None
+    }
+
+
+def _kind_count(index: pd.DataFrame, kind: str) -> int:
+    if index.empty or "file_type" not in index.columns:
+        return 0
+    return int((index["file_type"].astype(str) == kind).sum())
+
+
+def _published_parquet(published_dir: Path | None, name: str) -> Path | None:
+    if published_dir is None:
+        return None
+    parquet_dir = Path(published_dir) / name / "parquet"
+    if not parquet_dir.exists():
+        return None
+    return parquet_dir
+
+
+def _read_published(parquet_dir: Path) -> pd.DataFrame:
+    frame = pq.read_table(parquet_dir).to_pandas()
+    if "Modality" in frame.columns:
+        frame = frame.copy()
+        frame["Modality"] = frame["Modality"].astype(str)
+    return frame
+
+
+def _labeled_examples(title: str, examples: list[str], *, limit: int) -> list[str]:
+    lines = [f"{title}: {len(examples)}", ""]
+    shown = examples[:limit]
+    if shown:
+        lines.append(_fence("\n".join(shown)))
+        lines.append("")
+        if len(examples) > limit:
+            lines.append(f"showing {limit} of {len(examples)}")
+            lines.append("")
+    return lines
+
+
+def _fence(text: str) -> str:
+    marker = "```"
+    while marker in text:
+        marker += "`"
+    return f"{marker}\n{text}\n{marker}"
+
+
+def _cell(value: object) -> str:
+    return str(value).replace("\n", " ").replace("|", "\\|")
+
+
+def _plain(value: object) -> str:
+    if value is None:
+        return "none"
+    return str(value)
+
+
+def _blank_to_none(value: object) -> str | None:
+    if value is None:
+        return None
+    try:
+        if bool(pd.isna(value)):
+            return None
+    except (TypeError, ValueError):
+        pass
+    text = str(value).strip()
+    return text or None
+
+
+def _is_missing(value: object) -> bool:
+    return _blank_to_none(value) is None
+
+
+def _format_stat(value: float) -> str:
+    return format(value, "g")

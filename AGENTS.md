@@ -1,0 +1,7 @@
+# AGENTS.md
+
+Instructions for coding agents working in this repo.
+
+- **Adding or re-indexing a NIfTI collection:** follow [`skills/index-nifti-collection/SKILL.md`](skills/index-nifti-collection/SKILL.md). Don't write a new notebook; `workflow/notebooks/` is legacy.
+- **Never push, upload or open a PR on the Hugging Face index** (`bhklab2026/med-image-index`). Built indexes stay local in `indexed_datasets/`.
+- Tests: `pixi run test`. Lint: `pixi run ruff check src tests`.

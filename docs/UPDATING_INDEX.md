@@ -1,5 +1,7 @@
 # Updating the Index
 
+> **Legacy procedure.** NIfTI collections are now indexed with `pixi run index-nifti <Name>` from a `collections/<Name>/collection.yaml` config, without downloading the data. See [`skills/index-nifti-collection/SKILL.md`](../skills/index-nifti-collection/SKILL.md). This page is kept for history.
+
 This guide explains how to add a new non-TCIA collection to the index and submit it via pull requests on both GitHub and Hugging Face Hub.
 
 **Reference example:** The notebook [notebooks/LiverHCCSeg.ipynb](../notebooks/LiverHCCSeg.ipynb) walks through adding a Zenodo collection end-to-end. Follow it as a runnable example alongside this doc.

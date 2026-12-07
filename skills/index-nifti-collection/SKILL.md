@@ -1,0 +1,166 @@
+---
+name: index-nifti-collection
+description: Add or rebuild a NIfTI collection in the Med-ImageNet index from the source's remote file listing, without downloading the images. Use when asked to index, add, re-index or update a NIfTI dataset (Zenodo, Hugging Face, HTTP, Dropbox, S3, GitHub) in med-image_index.
+---
+
+# Index a NIfTI collection
+
+You write one config file, `collections/<Name>/collection.yaml`, and run the indexer until its review report is clean. The indexer lists the source's files remotely (zip tables of contents are read with HTTP range requests, Hugging Face repos through the API), matches paths to your patterns, and writes the index. Images are never downloaded. Only small files you name (a metadata CSV, a `dataset.json`) and six spot-check files are fetched.
+
+A person reviews every result. You never publish.
+
+## Hard rules
+
+- **Never push, upload or open a PR on the Hugging Face index** (`bhklab2026/med-image-index`). The built index stays local in `indexed_datasets/` (git-ignored).
+- **Never guess a licence or a version.** Read them from the source (record page, dataset card, LICENSE file, paper). If you can't find a licence, set `spdx: null` with a `note` saying where you looked, and say so in your final message. If the source has versions, pin the one you index.
+- **Don't edit indexer code** (`src/imgindex/`) to make a collection pass. If the indexer can't express what the dataset needs, stop and report what's missing.
+- **Don't hand-edit outputs** (`indexed_datasets/`, `reviews/`, `build/`). Change the config and re-run.
+- Don't download whole archives or image folders.
+
+## Setup
+
+```bash
+pixi install
+pixi run test          # should pass before you start
+```
+
+## Workflow
+
+### 1. Identify the source
+
+From the dataset's landing page or DOI, record:
+
+- where the files are and which source type fits (below), at a fixed version: a version-specific Zenodo record ID, a Hugging Face commit SHA, or a URL;
+- the licence (SPDX id, the URL where you read it, today's date);
+- the citation DOI and homepage;
+- the modality of the scans, the body part as the source states it, and how masks and labels are laid out;
+- the category: `human`, `phantom`, `animal` or `synthetic`.
+
+Hugging Face commit SHA:
+
+```bash
+pixi run python -c "from huggingface_hub import HfApi; print(HfApi().dataset_info('<org>/<repo>').sha)"
+```
+
+Zenodo: every version has its own record ID. Use the record of the version you index, not the concept DOI. `https://zenodo.org/api/records/<id>` shows `metadata.version`, `metadata.license` and the files.
+
+### 2. Write a first config and list the files
+
+Create `collections/<Name>/collection.yaml` with the source, licence and your best guess at the patterns (reference below). `<Name>` is the collection name in the index; when re-indexing an existing collection, reuse its exact name.
+
+```bash
+pixi run index-nifti <Name> --no-spotcheck
+```
+
+The first run lists the source and caches the listing in `build/<Name>/members.txt`, one file ID per line. It may fail at the build step; that's expected. Read the listing:
+
+```bash
+wc -l build/<Name>/members.txt
+head -50 build/<Name>/members.txt
+grep -v '\.nii' build/<Name>/members.txt | head      # metadata files
+sed -E 's/[0-9]+/N/g' build/<Name>/members.txt | sort | uniq -c | sort -rn | head -30   # path shapes
+```
+
+Later runs reuse the cached listing. Pass `--relist` only if the source changed.
+
+### 3. Write the patterns and mappings
+
+Fill in `patterns`, `modality`, `body_part`, `roi_names`, and `metadata` if the source ships a per-case table. Patterns must match the **whole** file ID, as it appears in `members.txt`.
+
+Files inside an HTTP or Dropbox archive are listed twice, with and without the archive's name as the first folder. Write the pattern for **one** form, the one with the archive name, so each file matches once.
+
+### 4. Run and read the report
+
+```bash
+pixi run index-nifti <Name> --no-spotcheck
+```
+
+Open `reviews/<Name>.md` and work through it:
+
+- **Unmatched NIfTI files:** every one is either fixed by a pattern or excluded with an `exclude` rule and a reason (for example, an unlabelled test split). Don't leave unexplained unmatched files.
+- **Scans without masks and masks without scans:** explain them or fix the patterns. Some datasets really do ship unlabelled scans; say so in your final message.
+- **Unusual mask counts:** check a few by hand in `members.txt`.
+- **Metadata join:** unmatched keys usually mean `join.extract` or the key column is wrong.
+- **Compared with the published collection** (when re-indexing): explain every difference in rows or samples.
+
+Repeat until it's clean, then run once more with the spot check, which downloads three scans and three masks and reads their headers:
+
+```bash
+pixi run index-nifti <Name>
+```
+
+All six must be `ok`.
+
+### 5. Hand over for review
+
+Commit `collections/<Name>/collection.yaml` and `reviews/<Name>.md` on a branch and open a GitHub PR on `bhklab/med-image_index`, unless you were told not to open one. Don't commit `indexed_datasets/` or `build/`. In the PR description and your final message, give:
+
+- the source, its pinned version and the licence (with the evidence URL);
+- rows by modality, samples, unmatched and excluded counts;
+- anything you couldn't resolve, and every judgement call (exclusions, modality rules, body part).
+
+## Config reference
+
+```yaml
+name: AMOS                      # collection name in the index
+category: human                 # human | phantom | animal | synthetic
+citation: 10.5281/zenodo.7155725
+homepage: https://amos22.grand-challenge.org/
+description: >-                 # one paragraph from the source; goes into source.json
+  ...
+source:                         # an imgnet source payload; file_type is always nifti
+  source: zenodo
+  file_type: nifti
+  record_id: "7155725"          # version-specific record
+licence:
+  spdx: CC-BY-4.0               # or null, with a note
+  evidence_url: https://zenodo.org/records/7155725
+  checked_on: 2026-12-07
+  note: null
+patterns:                       # {Placeholder} = one path segment; {Placeholder:d} = digits
+  scan: amos22/amos22/images{Split}/amos_{ImageID:d}.nii.gz
+  mask: amos22/amos22/labels{Split}/amos_{ImageID:d}.nii.gz   # or omit if no masks
+modality:                       # scans only; masks are always SEG
+  placeholder: ImageID
+  ranges:
+    - {min: 0, max: 500, value: CT}
+    - {min: 501, value: MR}
+body_part: ABDOMEN              # raw, as the source says it; null if not stated
+roi_names:                      # what each mask contains
+  labels_file: amos22/amos22/dataset.json
+  key: labels
+  exclude: [background]
+metadata:                       # optional per-case table from the source
+  file: amos22/amos22/labeled_data_meta.csv
+  format: csv                   # csv | tsv | xlsx | json
+  sep: null
+  join:
+    index_col: ImageID          # a placeholder from the patterns
+    metadata_col: amos_id
+    extract: null               # regex with one group applied to metadata_col, e.g. '(\d+)'
+  keep: [Patient's Sex, Patient's Age]
+  rename: {Patient's Sex: PatientSex, Patient's Age: PatientAge}
+exclude:
+  - glob: "amos22/amos22/imagesTs/*"
+    reason: Test split has no released labels.
+```
+
+The AMOS paths and metadata column names above are illustrative; check them against the real listing.
+
+Other forms:
+
+- `modality: {constant: CT}` or `modality: {placeholder: Sequence, values: {"t2.*": MR, "ct": CT}}` (regex, first full match wins).
+- `roi_names: {placeholder: ROIName}` when each mask file is one structure (e.g. `.../segmentations/{ROIName}.nii.gz`), or `roi_names: {constant: "liver, liver tumour"}`.
+- Sources: `{source: huggingface, repo_id: org/name, revision: <40-hex SHA>}` (required), `{source: http, url: ...}`, `{source: dropbox, url: ...}`, `{source: s3, ...}`, `{source: github, repo_id: ...}`, or `{source: composite, sources: [...]}` for data split across hosts (e.g. images on Hugging Face, labels as a tarball).
+- `SampleID` comes from the placeholders shared by the scan and mask patterns, so name them identically in both.
+
+Modalities must be one of `imgindex.model.SUPPORTED_MODALITIES` (CT, MR, PT, US, CR, DX, MG, NM, ...).
+
+## Outputs
+
+| Path | What | Committed |
+| --- | --- | --- |
+| `collections/<Name>/collection.yaml` | the config | yes |
+| `reviews/<Name>.md` | the review report | yes |
+| `indexed_datasets/<Name>/` | `source.json`, `parquet/Modality=*/part-0.parquet`, `provenance.json` | no (reviewed locally) |
+| `build/<Name>/` | listing cache, crawl output, fetched metadata, spot-check files | no |
