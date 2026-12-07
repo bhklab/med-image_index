@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "med-image-index"
 version = "0.1.0"
-description = "Add your description here"
+description = "Builds the Med-ImageNet index of public medical imaging collections (TCIA/IDC DICOM and NIfTI)"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
