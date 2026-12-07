@@ -6,10 +6,10 @@ indexes, plus helpers to validate index CSVs before downstream use.
 
 from __future__ import annotations
 
-from typing import Literal, Optional, Type
+from typing import Literal
 
-import pandera.pandas as pa
 import pandas as pd
+import pandera.pandas as pa
 
 IndexType = Literal["dicom", "nifti"]
 
@@ -60,7 +60,7 @@ class NiftiIndex(BaseSchema):
     """Schema for NIfTI index CSVs keyed by file path."""
 
     filepath: str = pa.Field(unique=True, nullable=False)
-    ROINames: Optional[str] = pa.Field(nullable=True)
+    ROINames: str | None = pa.Field(nullable=True)
 
     @pa.dataframe_check(
         error=(
@@ -89,7 +89,7 @@ class NiftiIndex(BaseSchema):
         return index_df.loc[is_segmentation_row, ROI_NAMES_COLUMN].notna().all()
 
 
-def get_index_schema(index_type: IndexType) -> Type[BaseSchema]:
+def get_index_schema(index_type: IndexType) -> type[BaseSchema]:
     """Return the Pandera schema for an index type.
 
     Args:
@@ -108,7 +108,7 @@ def validate_index(
     index_type: str,
     *,
     lazy: bool = False,
-) -> Optional[pd.DataFrame]:
+) -> pd.DataFrame | None:
     """Validate an index DataFrame against the appropriate schema.
 
     Args:

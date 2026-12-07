@@ -25,3 +25,6 @@ med-imagenet = { git = "https://github.com/bhklab/med-imagenet.git", rev = "c87b
 
 [tool.ruff]
 line-length = 88
+
+[tool.pytest.ini_options]
+addopts = "--import-mode=importlib"

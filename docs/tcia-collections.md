@@ -4,7 +4,7 @@ DICOM collections are crawled from [NBIA](https://imaging.nci.nih.gov/) metadata
 
 For CT, PT and MR, it fetches the series DICOM tags and writes a header file from those tags. For every other modality it downloads the series. An imgtools DICOM crawler reads those files. The rows are validated as a DICOM index and written as Parquet (see [index format](index-format.md)). When the collection is already in the local index, the new rows are concatenated with the previous ones and de-duplicated on `SeriesInstanceUID`.
 
-The update is monthly. `workflow/scripts/cron_job.sh` takes the date one calendar month before today (clamped to the last day of that month), indexes series changed since then, and then runs the release script. Releases stay a separate, reviewed step ([releasing](releasing.md)).
+The update is monthly. `scripts/monthly_tcia_update.sh` takes the date one calendar month before today (clamped to the last day of that month), runs `pixi run index-tcia --since` that date, and then `pixi run release --confirm`. Releases stay a separate, reviewed step ([releasing](releasing.md)).
 
 ```bash
 pixi run index-tcia --since dd/mm/yyyy --dry-run   # summary only

@@ -46,3 +46,7 @@ ruff = ">=0.8"
 [tasks]
 test = "pytest tests -q"
 index-nifti = "python -m imgindex.nifti"
+index-tcia = "python -m imgindex.tcia"
+release = "python -m imgindex.release"
+validate = "python -m imgindex.validate"
+lint = "ruff check src tests && ruff format --check src tests"

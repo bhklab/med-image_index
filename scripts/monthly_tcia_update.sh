@@ -1,7 +1,7 @@
 #!/bin/bash
 
-# create_release.sh
-# Script to run index_tcia.py with date (today - 1 month) and then create_new_release.py
+# monthly_tcia_update.sh
+# Index series changed in the last month, then publish the release.
 
 # Get current year, month, day
 year=$(date +%Y)
@@ -35,24 +35,24 @@ day=$(printf "%02d" $day)
 # Final date in dd/mm/yyyy format
 formatted_date="${day}/${month}/${year}"
 
-echo "Running index_tcia.py with date: $formatted_date"
+echo "Running index-tcia with date: $formatted_date"
 
 # Run the first command
-if pixi run workflow/scripts/index_tcia.py --date "$formatted_date"; then
-    echo "✓ index_tcia.py completed successfully"
+if pixi run index-tcia --since "$formatted_date"; then
+    echo "✓ index-tcia completed successfully"
 else
-    echo "✗ Error: index_tcia.py failed"
+    echo "✗ Error: index-tcia failed"
     exit 1
 fi
 
 echo ""
-echo "Running create_new_release.py"
+echo "Running release --confirm"
 
 # Run the second command
-if pixi run workflow/scripts/create_new_release.py; then
-    echo "✓ create_new_release.py completed successfully"
+if pixi run release --confirm; then
+    echo "✓ release completed successfully"
 else
-    echo "✗ Error: create_new_release.py failed"
+    echo "✗ Error: release failed"
     exit 1
 fi
 

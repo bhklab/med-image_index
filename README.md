@@ -34,7 +34,8 @@ pixi run index-nifti Totalsegmentator --no-spotcheck
 - `docs/superpowers/` — design documents and implementation plans.
 - `skills/` — the agent skill for adding or rebuilding a NIfTI collection.
 - `legacy/` — the old per-collection notebooks, kept until each NIfTI collection has a config.
-- `workflow/` — the current TCIA update and release scripts.
+- `scripts/` — the monthly TCIA update script.
+- `.github/` — continuous integration.
 
 ## Licence
 
