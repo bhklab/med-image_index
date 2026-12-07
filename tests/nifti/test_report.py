@@ -357,10 +357,8 @@ roi_names:
     assert all(ok for _, _, ok, _ in first.checks)
     assert {detail for _, _, _, detail in first.checks} == {"4×4×4 × 1×1×1"}
     assert [ids for _, ids in calls] == [
-        ["s1/ct.nii.gz"],
-        ["s1/seg/liver.nii.gz"],
-        ["s1/ct.nii.gz"],
-        ["s1/seg/liver.nii.gz"],
+        ["s1/ct.nii.gz", "s1/seg/liver.nii.gz"],
+        ["s1/ct.nii.gz", "s1/seg/liver.nii.gz"],
     ]
     assert {path.name for path, _ in calls} == {"spotcheck"}
 
@@ -400,3 +398,145 @@ roi_names:
     assert kind == "scan"
     assert ok is False
     assert detail
+
+
+def _six_members() -> tuple[list[str], list[str]]:
+    scans = [f"s{index}/ct.nii.gz" for index in range(1, 4)]
+    masks = [f"s{index}/seg/liver.nii.gz" for index in range(1, 4)]
+    return scans, masks
+
+
+def _six_result() -> BuildResult:
+    scans, masks = _six_members()
+    rows: list[dict[str, object]] = []
+    for path in scans:
+        sample = path.split("/", 1)[0]
+        rows.append(
+            {
+                "SampleID": sample,
+                "Modality": "CT",
+                "file_type": "scan",
+                "filepath": path,
+                "ROINames": pd.NA,
+            }
+        )
+    for path in masks:
+        sample = path.split("/", 1)[0]
+        rows.append(
+            {
+                "SampleID": sample,
+                "Modality": "SEG",
+                "file_type": "mask",
+                "filepath": path,
+                "ROINames": "liver",
+            }
+        )
+    frame = pd.DataFrame(rows)
+    return BuildResult(
+        index=frame,
+        unmatched=[],
+        non_nifti=0,
+        excluded=[],
+        duplicates=frame.iloc[0:0],
+        metadata_unmatched=[],
+    )
+
+
+def _spot_cfg(tmp_path: Path, name: str):
+    return _config(
+        tmp_path,
+        f"""
+name: {name}
+category: human
+source:
+  source: zenodo
+  file_type: nifti
+  record_id: "1"
+{LICENCE}
+patterns:
+  scan: "{{ImageID}}/ct.nii.gz"
+modality:
+  constant: CT
+roi_names:
+  constant: liver
+""",
+    )
+
+
+def test_spotcheck_downloads_the_sample_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cfg = _spot_cfg(tmp_path, "Batch")
+    calls: list[list[str]] = []
+
+    def writer(output_path: Path, instance_ids: list[str]) -> None:
+        calls.append(instance_ids)
+        _write_volume(output_path, instance_ids, valid=True)
+
+    _patch_downloader(monkeypatch, writer)
+    spot = run_spotcheck(cfg, _six_result(), tmp_path / "build")
+    scans, masks = _six_members()
+    assert len(calls) == 1
+    assert sorted(calls[0]) == sorted(scans + masks)
+    assert [(member, kind, ok) for member, kind, ok, _ in spot.checks] == [
+        *[(path, "scan", True) for path in scans],
+        *[(path, "mask", True) for path in masks],
+    ]
+
+
+def test_spotcheck_records_a_download_error_for_every_member(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cfg = _spot_cfg(tmp_path, "Failed")
+    calls: list[list[str]] = []
+
+    def writer(output_path: Path, instance_ids: list[str]) -> None:
+        calls.append(instance_ids)
+        raise RuntimeError("tarball failed")
+
+    _patch_downloader(monkeypatch, writer)
+    spot = run_spotcheck(cfg, _six_result(), tmp_path / "build")
+    scans, masks = _six_members()
+    assert len(calls) == 1
+    assert sorted(calls[0]) == sorted(scans + masks)
+    assert [(member, kind, ok, detail) for member, kind, ok, detail in spot.checks] == [
+        *[(path, "scan", False, "RuntimeError: tarball failed") for path in scans],
+        *[(path, "mask", False, "RuntimeError: tarball failed") for path in masks],
+    ]
+
+
+def test_spotcheck_keeps_files_written_before_a_download_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cfg = _spot_cfg(tmp_path, "Partial")
+
+    def writer(output_path: Path, instance_ids: list[str]) -> None:
+        _write_volume(output_path, ["s1/ct.nii.gz"], valid=True)
+        raise RuntimeError("stopped early")
+
+    _patch_downloader(monkeypatch, writer)
+    spot = run_spotcheck(cfg, _spot_result(), tmp_path / "build")
+    assert spot.checks == [
+        ("s1/ct.nii.gz", "scan", True, "4×4×4 × 1×1×1"),
+        ("s1/seg/liver.nii.gz", "mask", False, "RuntimeError: stopped early"),
+    ]
+
+
+def test_spotcheck_reports_members_missing_after_download(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cfg = _spot_cfg(tmp_path, "Missing")
+    calls: list[list[str]] = []
+
+    def writer(output_path: Path, instance_ids: list[str]) -> None:
+        calls.append(instance_ids)
+
+    _patch_downloader(monkeypatch, writer)
+    spot = run_spotcheck(cfg, _six_result(), tmp_path / "build")
+    scans, masks = _six_members()
+    assert len(calls) == 1
+    assert sorted(calls[0]) == sorted(scans + masks)
+    assert [(member, kind, ok, detail) for member, kind, ok, detail in spot.checks] == [
+        *[(path, "scan", False, "not downloaded") for path in scans],
+        *[(path, "mask", False, "not downloaded") for path in masks],
+    ]

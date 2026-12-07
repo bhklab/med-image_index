@@ -8,7 +8,6 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from fnmatch import fnmatch
 from pathlib import Path
-from typing import Any
 
 import pandas as pd
 import pyarrow.parquet as pq
@@ -102,8 +101,19 @@ def run_spotcheck(
     downloader = cfg.source_obj.get_downloader()
     destination = Path(build_dir) / "spotcheck"
     destination.mkdir(parents=True, exist_ok=True)
+    # One batch: a tarball source streams the whole archive on every call.
+    download_error: Exception | None = None
+    if chosen:
+        try:
+            downloader.download(
+                destination,
+                instance_ids=[member for member, _kind in chosen],
+            )
+        except Exception as exc:  # noqa: BLE001 — a failed batch still reports each file
+            download_error = exc
     checks = [
-        _check_member(downloader, destination, member, kind) for member, kind in chosen
+        _check_member(destination, member, kind, download_error)
+        for member, kind in chosen
     ]
     checks.sort(key=lambda item: (0 if item[1] == "scan" else 1, item[0]))
     return SpotCheck(checks=checks)
@@ -328,18 +338,17 @@ def _spot_section(spotcheck: SpotCheck) -> str:
 
 
 def _check_member(
-    downloader: Any,
     destination: Path,
     member: str,
     kind: str,
+    download_error: Exception | None,
 ) -> tuple[str, str, bool, str]:
+    found = _find_member(destination, member)
+    if found is None:
+        if download_error is not None:
+            return member, kind, False, _error_detail(download_error)
+        return member, kind, False, "not downloaded"
     try:
-        downloader.download(destination, instance_ids=[member])
-        found = _find_member(destination, member)
-        if found is None:
-            raise FileNotFoundError(
-                f"spot check download did not produce {member} under {destination}"
-            )
         return member, kind, True, _header_detail(found)
     except Exception as exc:  # noqa: BLE001 — one bad file must not stop the sample
         return member, kind, False, _error_detail(exc)

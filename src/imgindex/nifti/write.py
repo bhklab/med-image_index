@@ -6,9 +6,11 @@ import json
 import shutil
 import subprocess
 from datetime import datetime, timezone
-from importlib.metadata import PackageNotFoundError, version
+from importlib.metadata import PackageNotFoundError, distribution
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
+from urllib.request import url2pathname
 
 from imgindex.nifti.build import BuildResult
 from imgindex.nifti.config import CollectionConfig
@@ -56,8 +58,7 @@ def write_collection(
         "category": cfg.category,
         "built_at": datetime.now(timezone.utc).isoformat(),
         "versions": {
-            distribution: _distribution_version(distribution)
-            for distribution in _VERSION_DISTRIBUTIONS
+            name: _distribution_record(name) for name in _VERSION_DISTRIBUTIONS
         },
         "git": _git_state(),
     }
@@ -72,11 +73,66 @@ def _write_json(path: Path, payload: dict[str, Any]) -> None:
     )
 
 
-def _distribution_version(distribution: str) -> str | None:
+def _distribution_record(name: str) -> dict[str, str | None]:
+    """Version plus the exact VCS commit, when the install recorded one."""
     try:
-        return version(distribution)
+        dist = distribution(name)
     except PackageNotFoundError:
+        return {"version": None, "source": None, "commit": None}
+    source, commit = _direct_url_source(dist)
+    version_text = dist.version
+    return {
+        "version": version_text
+        if isinstance(version_text, str) and version_text
+        else None,
+        "source": source,
+        "commit": commit,
+    }
+
+
+def _direct_url_source(dist: Any) -> tuple[str | None, str | None]:
+    """Return ``(vcs url, commit)`` from PEP 610 ``direct_url.json``.
+
+    A VCS install supplies ``url`` and ``vcs_info.commit_id``. An editable or
+    local install (``dir_info``) has no VCS url; its commit is the git ``HEAD``
+    of that directory when the directory is a git checkout.
+    """
+    raw = dist.read_text("direct_url.json")
+    if not raw:
+        return None, None
+    try:
+        payload = json.loads(raw)
+    except json.JSONDecodeError:
+        return None, None
+    if not isinstance(payload, dict):
+        return None, None
+
+    vcs_info = payload.get("vcs_info")
+    if isinstance(vcs_info, dict):
+        return _text(payload.get("url")), _text(vcs_info.get("commit_id"))
+
+    if isinstance(payload.get("dir_info"), dict):
+        directory = _file_url_path(payload.get("url"))
+        if directory is None:
+            return None, None
+        return None, _text(_git_output(["rev-parse", "HEAD"], cwd=directory))
+
+    return None, None
+
+
+def _text(value: object) -> str | None:
+    if isinstance(value, str) and value:
+        return value
+    return None
+
+
+def _file_url_path(url: object) -> Path | None:
+    if not isinstance(url, str):
         return None
+    parsed = urlparse(url)
+    if parsed.scheme != "file" or not parsed.path:
+        return None
+    return Path(url2pathname(parsed.path))
 
 
 def _git_root() -> Path:
@@ -87,11 +143,11 @@ def _git_root() -> Path:
     return Path.cwd()
 
 
-def _git_output(args: list[str]) -> str | None:
+def _git_output(args: list[str], cwd: str | Path | None = None) -> str | None:
     try:
         completed = subprocess.run(
             ["git", *args],
-            cwd=_git_root(),
+            cwd=_git_root() if cwd is None else cwd,
             check=False,
             capture_output=True,
             text=True,
