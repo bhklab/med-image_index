@@ -12,6 +12,7 @@ Listed 2026-12-07T18:23:14.392601+00:00; members_sha256 d0db6e9dec77; 228804 mem
 - Citation: 10.1148/ryai.230024
 - Category: human
 - Homepage: https://zenodo.org/records/22688904
+- PatientID: not mapped
 
 ## Counts
 
@@ -201,7 +202,7 @@ showing 10 of 711
 
 SampleIDs removed: 0
 
-Columns added: convolution_kernel, slice_thickness
+Columns added: Category, Licence, convolution_kernel, slice_thickness
 Columns removed: ImageID, class, direction, dtype_numpy, dtype_str, hash, mask.bbox.max_coord, mask.bbox.min_coord, mask.bbox.size, mask.elongation, mask.equivalent_ellipsoid_diameters, mask.equivalent_spherical_perimeter, mask.equivalent_spherical_radius, mask.feret_diameter, mask.flatness, mask.roundness, mask.volume_count, max, mean, min, ndim, nvoxels, origin, reference_scan, size, spacing, std, sum, variance
 
 ## Spot check

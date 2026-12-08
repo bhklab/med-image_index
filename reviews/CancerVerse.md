@@ -13,6 +13,7 @@ Listed 2026-12-07T18:23:00.544340+00:00; members_sha256 834b5d6d72dd; 659352 mem
 - Citation: 10.1007/978-3-032-38470-6_8
 - Category: human
 - Homepage: https://huggingface.co/datasets/BodyMaps/CancerVerse
+- PatientID: from Patient ID (The dataset card reports 24,422 CT scans from 14,599 patients. Patient ID has 14,599 distinct values across the 24,422 scans, with none blank.)
 
 ## Counts
 
@@ -22,6 +23,7 @@ Listed 2026-12-07T18:23:00.544340+00:00; members_sha256 834b5d6d72dd; 659352 mem
 | SEG | 317460 |
 
 Samples: 24422
+Patients: 14599 (0 scans without a PatientID)
 Scans: 24422
 Masks: 317460
 Distinct ROI names: 13
@@ -100,8 +102,8 @@ CV_00018563
 
 SampleIDs removed: 0
 
-Columns added: none
-Columns removed: reference_id, reference_scan, scan_number_x, scan_number_y
+Columns added: Category, Licence, PatientID
+Columns removed: Patient ID, reference_id, reference_scan, scan_number_x, scan_number_y
 
 ## Spot check
 

@@ -56,6 +56,11 @@ metadata:
     - protocol_name
     - icd10_code
     - report
+patient_id:
+  column: Patient ID
+  evidence: >-
+    The dataset card reports 24,422 CT scans from 14,599 patients. Patient ID
+    has 14,599 distinct values across the 24,422 scans, with none blank.
 exclude:
   - glob: CancerVerse/CancerVerse/*
     reason: >-
