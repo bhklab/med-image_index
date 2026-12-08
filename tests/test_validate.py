@@ -38,6 +38,14 @@ def test_bad_collection_exits_one(tmp_path: Path) -> None:
     assert main(["--root", str(root)]) == 1
 
 
+def test_mask_filed_under_ct_exits_one(tmp_path: Path) -> None:
+    root = tmp_path / "indexed_datasets"
+    frame = _frame(seg_roi="liver")
+    frame["file_type"] = ["mask", "mask"]
+    csv_to_parquet(frame, root / "Decathlon" / "parquet")
+    assert main(["--root", str(root)]) == 1
+
+
 def test_empty_root_exits_two(tmp_path: Path) -> None:
     root = tmp_path / "empty"
     root.mkdir()

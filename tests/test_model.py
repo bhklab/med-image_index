@@ -34,6 +34,35 @@ def test_seg_without_roi_names_fails() -> None:
         validate_index(frame, "nifti")
 
 
+def test_mask_under_image_modality_fails() -> None:
+    frame = _nifti_frame()
+    frame["file_type"] = ["mask"]
+    with pytest.raises(ValueError, match="file_type=mask"):
+        validate_index(frame, "nifti")
+
+
+def test_scan_under_seg_fails() -> None:
+    frame = _nifti_frame()
+    frame["Modality"] = ["SEG"]
+    frame["file_type"] = ["scan"]
+    with pytest.raises(ValueError, match="file_type=mask"):
+        validate_index(frame, "nifti")
+
+
+def test_mask_under_seg_passes() -> None:
+    frame = _nifti_frame()
+    frame["Modality"] = ["SEG"]
+    frame["file_type"] = ["mask"]
+    assert validate_index(frame, "nifti") is not None
+
+
+def test_unknown_category_fails() -> None:
+    frame = _nifti_frame()
+    frame["Category"] = ["robot"]
+    with pytest.raises(ValueError, match="robot"):
+        validate_index(frame, "nifti")
+
+
 def test_dicom_duplicate_series_uid_fails() -> None:
     frame = pd.DataFrame(
         {

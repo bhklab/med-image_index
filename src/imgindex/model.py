@@ -10,12 +10,17 @@ from typing import Literal
 
 import pandas as pd
 import pandera.pandas as pa
+from pandera.typing import Series
 
 IndexType = Literal["dicom", "nifti"]
 
 MODALITY_COLUMN = "Modality"
 ROI_NAMES_COLUMN = "ROINames"
+FILE_TYPE_COLUMN = "file_type"
 SEGMENTATION_MODALITY = "SEG"
+MASK_FILE_TYPE = "mask"
+
+CATEGORIES = ["human", "phantom", "animal", "synthetic"]
 
 SUPPORTED_MODALITIES = [
     "CR",
@@ -62,6 +67,12 @@ class NiftiIndex(BaseSchema):
     filepath: str = pa.Field(unique=True, nullable=False)
     ROINames: str | None = pa.Field(nullable=True)
 
+    # Optional so that collections built before these columns existed still
+    # validate. The NIfTI indexer always writes Category and Licence.
+    PatientID: Series[str] | None = pa.Field(nullable=True)
+    Category: Series[str] | None = pa.Field(isin=CATEGORIES, nullable=False)
+    Licence: Series[str] | None = pa.Field(nullable=True)
+
     @pa.dataframe_check(
         error=(
             "If any row has Modality=SEG, ROINames must be present and "
@@ -87,6 +98,34 @@ class NiftiIndex(BaseSchema):
         if ROI_NAMES_COLUMN not in index_df.columns:
             return False
         return index_df.loc[is_segmentation_row, ROI_NAMES_COLUMN].notna().all()
+
+    @pa.dataframe_check(
+        error=(
+            "Rows with file_type=mask must have Modality=SEG, and only mask "
+            "rows may have Modality=SEG"
+        ),
+    )
+    @classmethod
+    def masks_are_seg(cls, index_df: pd.DataFrame) -> bool:
+        """Keep masks out of the image modality partitions.
+
+        A mask filed under ``CT`` or ``MR`` is returned by a query for scans
+        of that modality, and the collection then looks unannotated.
+
+        Args:
+            index_df: NIfTI index data under validation.
+
+        Returns:
+            True when ``file_type`` and ``Modality`` agree on every row.
+
+        Notes:
+            Returns True when the index has no ``file_type`` column.
+        """
+        if FILE_TYPE_COLUMN not in index_df.columns:
+            return True
+        is_mask_row = index_df[FILE_TYPE_COLUMN] == MASK_FILE_TYPE
+        is_segmentation_row = index_df[MODALITY_COLUMN] == SEGMENTATION_MODALITY
+        return bool((is_mask_row == is_segmentation_row).all())
 
 
 def get_index_schema(index_type: IndexType) -> type[BaseSchema]:
