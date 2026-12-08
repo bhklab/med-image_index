@@ -6,6 +6,26 @@ Each collection is one subagent job running Grok 4.7 at medium effort (`grok-4.7
 
 Decisions (2026-12-08): TotalsegmentatorMRI moves to v3.0.0; LLD-MMRI is indexed locally, with publishing decided later; the Decathlon config uses the corrected name `MedicalDecathlon`.
 
+## Blind runs
+
+The jobs are blind, to test whether the skill alone reproduces the human-curated collections. Each job gets only the collection name, the dataset's landing page and the skill. The published-index notes in the table below are for the comparison afterwards, not for the jobs.
+
+What enforces it:
+
+- The legacy notebooks are deleted from each worktree (uncommitted).
+- `IMGNET_INDEX_DIR` points at an empty folder, so review reports have no comparison with the published collection.
+- `.cursor/hooks/pretool-policy.py` (`preToolUse`, subagents only) denies any tool call that mentions:
+  - the legacy notebooks, the published index (local or on Hugging Face), the main checkout, sibling repositories or another job's worktree;
+  - git history commands;
+  - local file access without an absolute path inside the job's own worktree.
+- Cancelling a job: add its agent ID to `.cursor/hooks/cancelled-agents.txt`; its next tool call is denied.
+
+Known leak: the skill's config example is AMOS, so the AMOS job is not fully blind.
+
+The first wave 1 launch was not blind (its prompts had the published `source.json` and notebook names). It was cancelled and relaunched blind.
+
+After each job, the parent agent compares the blind index with the published one: rows by modality, samples, ROI names, columns, source and licence.
+
 ## Isolation
 
 Each job runs in its own git worktree, branched from `JoshuaSiraj/repo-cleanup`:
