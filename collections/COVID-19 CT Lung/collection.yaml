@@ -1,0 +1,33 @@
+name: COVID-19 CT Lung
+category: human
+citation: 10.5281/zenodo.3757476
+homepage: https://zenodo.org/records/3757476
+description: >-
+  This dataset contains 20 labeled COVID-19 CT scans. Left lung, right lung,
+  and infections are labeled by two radiologists and verified by an experienced
+  radiologist.
+source:
+  source: zenodo
+  file_type: nifti
+  record_id: "3757476"
+licence:
+  spdx: null
+  evidence_url: https://zenodo.org/records/3757476
+  checked_on: 2026-12-08
+  note: >-
+    The Zenodo record metadata says cc-by-4.0
+    (https://zenodo.org/api/records/3757476), but the authors state CC BY-NC-SA
+    with no version: ReadMe.txt in COVID-19-CT-Seg_20cases.zip, the benchmark
+    linked from the record (https://gitee.com/junma11/COVID-19-CT-Seg-Benchmark),
+    and the paper (https://arxiv.org/abs/2004.12537). The ReadMe also points at
+    the upstream volumes
+    (https://academictorrents.com/details/136ffddd0959108becb2b3a86630bec049fcb0ff),
+    which give CC BY-NC-SA 2.0. Those statements disagree, so no SPDX id is set.
+patterns:
+  scan: COVID-19-CT-Seg_20cases/{SampleID}.nii.gz
+  mask: "{ROIName}_Mask/{SampleID}.nii.gz"
+modality:
+  constant: CT
+body_part: Lung
+roi_names:
+  placeholder: ROIName
