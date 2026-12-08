@@ -188,6 +188,32 @@ roi_names:
         load_config(path)
 
 
+def test_patient_id_requires_evidence(tmp_path: Path) -> None:
+    path = _write(
+        tmp_path,
+        f"""
+name: Unvouched
+category: human
+source:
+  source: zenodo
+  file_type: nifti
+  record_id: "1"
+{LICENCE}
+patterns:
+  scan: "{{ImageID}}.nii.gz"
+modality:
+  constant: CT
+roi_names:
+  constant: lesion
+patient_id:
+  column: ImageID
+  evidence: "  "
+""",
+    )
+    with pytest.raises(ValidationError, match="patient_id.evidence"):
+        load_config(path)
+
+
 def test_unknown_modality_rejected(tmp_path: Path) -> None:
     path = _write(
         tmp_path,

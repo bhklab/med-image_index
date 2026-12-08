@@ -33,7 +33,15 @@ Modality codes: `CR`, `CT`, `DX`, `FUSION`, `MG`, `MR`, `NM`, `OT`, `PR`, `PT`, 
 
 A DICOM index also requires `SeriesInstanceUID` (unique, not null).
 
-A NIfTI index also requires `filepath` (unique, not null). `ROINames` may be null, except on rows with `Modality` `SEG`, where it must be present and not null.
+A NIfTI index also requires `filepath` (unique, not null). `ROINames` may be null, except on rows with `Modality` `SEG`, where it must be present and not null. When the index has a `file_type` column, rows with `file_type` `mask` must have `Modality` `SEG`, and no other row may.
+
+A NIfTI build also writes these columns. They are optional in the schema, so collections built before they existed still validate:
+
+| Column | Constraint |
+| --- | --- |
+| `Category` | one of `human`, `phantom`, `animal`, `synthetic`; the same on every row |
+| `Licence` | the source's SPDX id, the same on every row; null when the source states no licence |
+| `PatientID` | string, may be null; present only when the config maps a source column to it with evidence |
 
 ## source.json
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 from imgindex.model import validate_index
@@ -103,15 +104,20 @@ metadata:
     result = build_index(cfg, _listing(members), tmp_path / "build")
     index = result.index
     assert validate_index(index, "nifti") is not None
-    assert list(index.columns[:7]) == [
+    assert list(index.columns[:9]) == [
         "SampleID",
         "Modality",
         "file_type",
         "filepath",
         "BodyPartExamined",
         "ROINames",
+        "Category",
+        "Licence",
         "ImageID",
     ]
+    assert "PatientID" not in index.columns
+    assert set(index["Category"]) == {"human"}
+    assert set(index["Licence"]) == {"CC-BY-4.0"}
     assert "ROIName" not in index.columns
     assert list(index.columns[-2:]) == ["age", "PatientSex"]
 
@@ -324,3 +330,112 @@ roi_names:
     listing = _listing(["p/abc.nii.gz"])
     with pytest.raises(BuildError, match="p/abc.nii.gz"):
         build_index(cfg, listing, tmp_path / "build")
+
+
+def _patient_config(tmp_path: Path, *, patient_id: str, licence: str = LICENCE):
+    return _config(
+        tmp_path,
+        f"""
+name: Patients
+category: animal
+source:
+  source: zenodo
+  file_type: nifti
+  record_id: "1"
+{licence}
+patterns:
+  scan: data/{{ImageID}}/ct.nii.gz
+modality:
+  constant: CT
+roi_names:
+  constant: liver
+metadata:
+  file: data/meta.csv
+  format: csv
+  join:
+    index_col: ImageID
+    metadata_col: scan
+  keep: [subject, age]
+{patient_id}
+""",
+    )
+
+
+PATIENT_MEMBERS = [
+    "data/s1/ct.nii.gz",
+    "data/s2/ct.nii.gz",
+    "data/s3/ct.nii.gz",
+]
+# s1 and s2 are the same subject; s3 has no subject recorded.
+PATIENT_META = {"data/meta.csv": "scan,subject,age\ns1,7,50\ns2,7,51\ns3,,60\n"}
+
+
+def test_patient_id_mapped_from_metadata_column(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cfg = _patient_config(
+        tmp_path,
+        patient_id="""
+patient_id:
+  column: subject
+  evidence: The source README says subject is the patient number.
+""",
+    )
+    monkeypatch.setattr("imgindex.nifti.build.fetch_member", _files(PATIENT_META))
+
+    index = build_index(cfg, _listing(PATIENT_MEMBERS), tmp_path / "build").index
+
+    assert validate_index(index, "nifti") is not None
+    assert list(index.columns[:2]) == ["SampleID", "PatientID"]
+    assert "subject" not in index.columns
+    patient_by_sample = dict(zip(index["SampleID"], index["PatientID"], strict=True))
+    assert patient_by_sample["s1"] == "7"
+    assert patient_by_sample["s2"] == "7"
+    assert pd.isna(patient_by_sample["s3"])
+    assert set(index["Category"]) == {"animal"}
+
+
+def test_patient_id_column_must_exist(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cfg = _patient_config(
+        tmp_path,
+        patient_id="""
+patient_id:
+  column: participant
+  evidence: The README says so.
+""",
+    )
+    monkeypatch.setattr("imgindex.nifti.build.fetch_member", _files(PATIENT_META))
+
+    with pytest.raises(BuildError, match="participant"):
+        build_index(cfg, _listing(PATIENT_MEMBERS), tmp_path / "build")
+
+
+def test_unvouched_patient_id_column_is_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cfg = _patient_config(tmp_path, patient_id="")
+    cfg.metadata.rename = {"subject": "PatientID"}
+    monkeypatch.setattr("imgindex.nifti.build.fetch_member", _files(PATIENT_META))
+
+    with pytest.raises(BuildError, match="patient_id"):
+        build_index(cfg, _listing(PATIENT_MEMBERS), tmp_path / "build")
+
+
+def test_missing_licence_gives_null_licence_column(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    no_licence = """
+licence:
+  spdx: null
+  evidence_url: null
+  checked_on: 2026-12-08
+  note: No licence on the record page or in the README.
+"""
+    cfg = _patient_config(tmp_path, patient_id="", licence=no_licence)
+    monkeypatch.setattr("imgindex.nifti.build.fetch_member", _files(PATIENT_META))
+
+    index = build_index(cfg, _listing(PATIENT_MEMBERS), tmp_path / "build").index
+
+    assert index["Licence"].isna().all()

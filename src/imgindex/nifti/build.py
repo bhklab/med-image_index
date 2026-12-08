@@ -25,6 +25,7 @@ from imgindex.nifti.config import (
 from imgindex.nifti.listing import Listing, fetch_member
 
 _HELPER_COLUMNS = {"filepath", "file_type", "reference_id", "reference_scan"}
+_PATIENT_ID_COLUMN = "PatientID"
 _FRONT_COLUMNS = [
     "SampleID",
     "Modality",
@@ -32,6 +33,17 @@ _FRONT_COLUMNS = [
     "filepath",
     "BodyPartExamined",
     "ROINames",
+    "Category",
+    "Licence",
+]
+_STRING_COLUMNS = [
+    "SampleID",
+    "Modality",
+    "filepath",
+    "BodyPartExamined",
+    "ROINames",
+    "Category",
+    "Licence",
 ]
 _DUP_HINT = "The pattern must anchor on one form of the path (archive stem vs. not)."
 
@@ -86,6 +98,9 @@ def build_index(
 
     index, placeholder_cols = _map_columns(index, cfg, root, placeholder_cols)
     index, metadata_unmatched, metadata_cols = _join_metadata(index, cfg, root)
+    index = _map_patient_id(index, cfg)
+    index = _add_collection_columns(index, cfg)
+
     index = _order_columns(index, placeholder_cols, metadata_cols)
     index = _validate(index)
     index = _order_columns(index, placeholder_cols, metadata_cols)
@@ -396,6 +411,66 @@ def _join_metadata(
     return merged, unmatched, renamed_keep
 
 
+def _map_patient_id(frame: pd.DataFrame, cfg: CollectionConfig) -> pd.DataFrame:
+    """Rename the configured source column to ``PatientID``.
+
+    ``PatientID`` is reserved for a column the config vouches for, so a
+    placeholder or metadata column already named that is an error.
+    """
+    mapping = cfg.patient_id
+    if mapping is None:
+        if _PATIENT_ID_COLUMN in frame.columns:
+            raise BuildError(
+                "PatientID: a placeholder or metadata column is named PatientID. "
+                "Set patient_id in the config, with evidence, to use it."
+            )
+        return frame
+
+    if mapping.column not in frame.columns:
+        raise BuildError(
+            f"patient_id.column: {mapping.column!r} is not a placeholder or "
+            "metadata column in the index"
+        )
+    if mapping.column != _PATIENT_ID_COLUMN and _PATIENT_ID_COLUMN in frame.columns:
+        raise BuildError(
+            "patient_id.column: the index already has a PatientID column, "
+            f"so {mapping.column!r} cannot be renamed to it"
+        )
+
+    frame = frame.rename(columns={mapping.column: _PATIENT_ID_COLUMN})
+    frame[_PATIENT_ID_COLUMN] = frame[_PATIENT_ID_COLUMN].map(_patient_id_text)
+    return frame
+
+
+def _patient_id_text(value: object) -> str | None:
+    # Integer IDs in a CSV with blanks are read as floats; keep "123", not "123.0".
+    if isinstance(value, float) and not pd.isna(value) and value.is_integer():
+        return str(int(value))
+    return _key_text(value)
+
+
+def _add_collection_columns(frame: pd.DataFrame, cfg: CollectionConfig) -> pd.DataFrame:
+    """Repeat the collection's category and licence on every row.
+
+    They are columns, not just ``provenance.json`` fields, so a client can
+    filter on them after collections are combined.
+    """
+    collection_values = {"Category": cfg.category, "Licence": cfg.licence.spdx}
+    clashing = [column for column in collection_values if column in frame.columns]
+    if clashing:
+        raise BuildError(
+            f"metadata: columns {clashing} are reserved for the collection. "
+            "Set metadata.rename to give them another name."
+        )
+
+    frame = frame.copy()
+    for column, value in collection_values.items():
+        frame[column] = pd.Series(
+            [value] * len(frame), index=frame.index, dtype="object"
+        )
+    return frame
+
+
 def _extract_group(value: str | None, pattern: str | None) -> str | None:
     if value is None or pattern is None:
         return None
@@ -444,35 +519,37 @@ def _order_columns(
     placeholder_cols: list[str],
     metadata_cols: list[str],
 ) -> pd.DataFrame:
+    missing = [column for column in _FRONT_COLUMNS if column not in frame.columns]
+    if missing:
+        raise BuildError(f"index is missing columns {missing}")
+
+    front = list(_FRONT_COLUMNS)
+    if _PATIENT_ID_COLUMN in frame.columns:
+        front.insert(front.index("SampleID") + 1, _PATIENT_ID_COLUMN)
+
     placeholders = [
         column
         for column in placeholder_cols
-        if column in frame.columns and column not in _FRONT_COLUMNS
+        if column in frame.columns and column not in front
     ]
     metadata = [
         column
         for column in metadata_cols
         if column in frame.columns
-        and column not in _FRONT_COLUMNS
+        and column not in front
         and column not in placeholders
     ]
-    ordered = _FRONT_COLUMNS + placeholders + metadata
-    missing = [column for column in _FRONT_COLUMNS if column not in frame.columns]
-    if missing:
-        raise BuildError(f"index is missing columns {missing}")
+    ordered = front + placeholders + metadata
     extra = [column for column in frame.columns if column not in ordered]
     return frame.loc[:, ordered + extra]
 
 
 def _validate(frame: pd.DataFrame) -> pd.DataFrame:
     prepared = frame.copy()
-    for column in (
-        "SampleID",
-        "Modality",
-        "filepath",
-        "BodyPartExamined",
-        "ROINames",
-    ):
+    string_columns = list(_STRING_COLUMNS)
+    if _PATIENT_ID_COLUMN in prepared.columns:
+        string_columns.append(_PATIENT_ID_COLUMN)
+    for column in string_columns:
         prepared[column] = prepared[column].astype("string")
     validated = validate_index(prepared, "nifti", lazy=True)
     if validated is not None:

@@ -151,6 +151,13 @@ def _source_section(cfg: CollectionConfig, listing: Listing) -> str:
     lines.append(f"- Citation: {_plain(cfg.citation)}")
     lines.append(f"- Category: {cfg.category}")
     lines.append(f"- Homepage: {_plain(cfg.homepage)}")
+    if cfg.patient_id is None:
+        lines.append("- PatientID: not mapped")
+    else:
+        lines.append(
+            f"- PatientID: from {_plain(cfg.patient_id.column)} "
+            f"({_plain(cfg.patient_id.evidence)})"
+        )
     lines.append("")
     return "\n".join(lines)
 
@@ -164,6 +171,12 @@ def _counts_section(cfg: CollectionConfig, index: pd.DataFrame) -> str:
         lines.append(f"| {_cell(modality)} | {counts[modality]} |")
     lines.append("")
     lines.append(f"Samples: {len(_sample_ids(index))}")
+    if "PatientID" in index.columns:
+        scans = index[index["file_type"].astype(str) == "scan"]
+        lines.append(
+            f"Patients: {scans['PatientID'].nunique()} "
+            f"({int(scans['PatientID'].isna().sum())} scans without a PatientID)"
+        )
     lines.append(f"Scans: {_kind_count(index, 'scan')}")
     lines.append(f"Masks: {_kind_count(index, 'mask')}")
     names = _roi_names(cfg, index)

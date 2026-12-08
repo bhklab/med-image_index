@@ -67,6 +67,10 @@ Later runs reuse the cached listing. Pass `--relist` only if the source changed.
 
 Fill in `patterns`, `modality`, `body_part`, `roi_names`, and `metadata` if the source ships a per-case table. Patterns must match the **whole** file ID, as it appears in `members.txt`.
 
+Set `patient_id` only when a column really identifies a patient. Many sources ship a per-scan or per-study ID instead. Good evidence is the source documentation calling it a patient ID, or its distinct-value count matching the patient count the source reports. If you can't show either, leave `patient_id` out and say so in your final message. The report's `Patients:` line lets the reviewer check your evidence.
+
+`category` and the licence are written to every row as the `Category` and `Licence` columns, so don't keep source columns with those names (rename them).
+
 Files inside an HTTP or Dropbox archive are listed twice, with and without the archive's name as the first folder. Write the pattern for **one** form, the one with the archive name, so each file matches once.
 
 ### 4. Run and read the report
@@ -140,6 +144,10 @@ metadata:                       # optional per-case table from the source
     extract: null               # regex with one group applied to metadata_col, e.g. '(\d+)'
   keep: [Patient's Sex, Patient's Age]
   rename: {Patient's Sex: PatientSex, Patient's Age: PatientAge}
+patient_id:                     # optional; omit unless the evidence holds
+  column: Patient ID            # a placeholder or kept metadata column (after rename)
+  evidence: >-                  # why it identifies a patient, not a scan or study
+    The dataset card reports 14,599 patients; the column has 14,599 distinct values.
 exclude:
   - glob: "amos22/amos22/imagesTs/*"
     reason: Test split has no released labels.

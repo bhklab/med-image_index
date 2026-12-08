@@ -155,6 +155,7 @@ def test_report_renders_every_section(
     assert "Checked on: 2026-12-07" in text
     assert "Citation: Doe 2024" in text
     assert "Category: human" in text
+    assert "PatientID: not mapped" in text
     assert "Homepage: https://example.com/demo" in text
     assert "| CT | 2 |" in text
     assert "| SEG | 3 |" in text

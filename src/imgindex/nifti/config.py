@@ -161,6 +161,26 @@ class Metadata(StrictModel):
     rename: dict[str, str] = Field(default_factory=dict)
 
 
+class PatientIdMapping(StrictModel):
+    """Source column copied into ``PatientID``.
+
+    Many sources ship a per-scan or per-study ID, so the mapping needs a
+    stated reason why the column identifies a patient.
+    """
+
+    column: str
+    evidence: str
+
+    @field_validator("evidence")
+    @classmethod
+    def _evidence_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError(
+                "patient_id.evidence: say why this column identifies a patient"
+            )
+        return value
+
+
 class ExcludeRule(StrictModel):
     glob: str
     reason: str
@@ -250,6 +270,7 @@ class CollectionConfig(StrictModel):
     body_part: str | None = None
     roi_names: RoiRule
     metadata: Metadata | None = None
+    patient_id: PatientIdMapping | None = None
     exclude: list[ExcludeRule] = Field(default_factory=list)
 
     _source_obj: Any = PrivateAttr()
