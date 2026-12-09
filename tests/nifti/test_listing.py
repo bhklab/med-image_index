@@ -5,14 +5,17 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+import requests
 from imgnet.collections.source import (
     CompositeSource,
+    GitHubSource,
     HttpSource,
     ZenodoSource,
 )
 
 from imgindex.nifti.config import load_config
 from imgindex.nifti.listing import fetch_member, list_members
+from imgindex.nifti.report import render_report
 
 SHA = "b" * 40
 
@@ -236,3 +239,157 @@ def test_fetch_member_caches_and_finds_basename(
     assert first == second
     assert first.name == "meta.csv"
     assert first.read_text(encoding="utf-8") == "tables/meta.csv"
+
+
+class _GitHubResponse:
+    def __init__(
+        self,
+        *,
+        text: str = "",
+        payload: dict[str, object] | None = None,
+        status: int = 200,
+    ) -> None:
+        self.text = text
+        self._payload = payload
+        self.status = status
+        self.closed = False
+
+    def raise_for_status(self) -> None:
+        if self.status >= 400:
+            raise requests.HTTPError(f"{self.status} Server Error")
+
+    def json(self) -> dict[str, object] | None:
+        return self._payload
+
+    def close(self) -> None:
+        self.closed = True
+
+
+def _github_config(tmp_path: Path):
+    path = tmp_path / "collection.yaml"
+    path.write_text(
+        """
+name: PANORAMA
+category: human
+source:
+  source: github
+  file_type: nifti
+  repo_id: DIAGNijmegen/panorama_labels
+licence:
+  spdx: CC-BY-NC-4.0
+  evidence_url: https://example.com/licence
+  checked_on: 2026-12-07
+patterns:
+  scan: "{ImageID}.nii.gz"
+modality:
+  constant: CT
+roi_names:
+  constant: pancreas
+""",
+        encoding="utf-8",
+    )
+    return load_config(path)
+
+
+def test_github_pin_records_default_branch_commit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[tuple[str, str | None]] = []
+
+    def fake_get(url: str, headers: dict[str, str] | None = None, **kwargs: object):
+        accept = None if headers is None else headers.get("Accept")
+        seen.append((url, accept))
+        if url.endswith("/commits/HEAD"):
+            return _GitHubResponse(text=SHA + "\n")
+        return _GitHubResponse(payload={"default_branch": "main"})
+
+    monkeypatch.setattr("imgindex.nifti.listing.requests.get", fake_get)
+    monkeypatch.setattr(
+        GitHubSource,
+        "get_downloader",
+        lambda self: FakeDownloader(["labels/a.nii.gz"]),
+    )
+    cfg = _github_config(tmp_path)
+    listing = list_members(cfg, tmp_path / "build")
+    assert listing.pins == [
+        {
+            "source": "github",
+            "repo_id": "DIAGNijmegen/panorama_labels",
+            "commit": SHA,
+            "branch": "main",
+        }
+    ]
+    assert seen == [
+        (
+            "https://api.github.com/repos/DIAGNijmegen/panorama_labels/commits/HEAD",
+            "application/vnd.github.sha",
+        ),
+        (
+            "https://api.github.com/repos/DIAGNijmegen/panorama_labels",
+            "application/vnd.github+json",
+        ),
+    ]
+    text = render_report(
+        cfg,
+        listing,
+        None,
+        published_dir=None,
+        spotcheck=None,
+    )
+    assert f"commit={SHA}" in text
+    assert "branch=main" in text
+
+
+def test_github_pin_reads_sha_from_json(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fake_get(url: str, headers: dict[str, str] | None = None, **kwargs: object):
+        if url.endswith("/commits/HEAD"):
+            return _GitHubResponse(
+                text='{"sha": "' + SHA + '"}',
+                payload={"sha": SHA},
+            )
+        return _GitHubResponse(payload={"default_branch": "master"})
+
+    monkeypatch.setattr("imgindex.nifti.listing.requests.get", fake_get)
+    monkeypatch.setattr(
+        GitHubSource,
+        "get_downloader",
+        lambda self: FakeDownloader(["a.nii.gz"]),
+    )
+    listing = list_members(_github_config(tmp_path), tmp_path / "build")
+    assert listing.pins[0]["commit"] == SHA
+    assert listing.pins[0]["branch"] == "master"
+    assert "note" not in listing.pins[0]
+
+
+def test_github_pin_survives_an_api_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fake_get(url: str, headers: dict[str, str] | None = None, **kwargs: object):
+        raise requests.ConnectionError("timed out")
+
+    monkeypatch.setattr("imgindex.nifti.listing.requests.get", fake_get)
+    monkeypatch.setattr(
+        GitHubSource,
+        "get_downloader",
+        lambda self: FakeDownloader(["a.nii.gz"]),
+    )
+    cfg = _github_config(tmp_path)
+    listing = list_members(cfg, tmp_path / "build")
+    assert listing.pins == [
+        {
+            "source": "github",
+            "repo_id": "DIAGNijmegen/panorama_labels",
+            "commit": None,
+            "branch": None,
+            "note": (
+                "GitHub API request failed: "
+                "ConnectionError: timed out; ConnectionError: timed out"
+            ),
+        }
+    ]
+    text = render_report(cfg, listing, None, published_dir=None, spotcheck=None)
+    assert "commit=none" in text
+    assert "branch=none" in text
+    assert "GitHub API request failed" in text

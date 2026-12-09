@@ -17,6 +17,8 @@ from imgindex.nifti.config import CollectionConfig
 _MEMBERS_NAME = "members.txt"
 _LISTING_NAME = "listing.json"
 _CONTENT_RANGE_TOTAL = re.compile(r"/(\d+)\s*$")
+_GITHUB_API = "https://api.github.com/repos"
+_COMMIT_SHA = re.compile(r"^[0-9a-fA-F]{40}$")
 
 
 @dataclass(frozen=True)
@@ -155,9 +157,101 @@ def _pin_leaf(leaf: Any) -> dict[str, Any]:
             "etag": etag,
             "last_modified": last_modified,
         }
+    if kind == "github":
+        return _github_pin(leaf.repo_id)
     payload = leaf.model_dump(mode="json")
     payload.pop("source", None)
     return {"source": kind, **payload}
+
+
+def _github_pin(repo_id: str) -> dict[str, Any]:
+    """Pin a GitHub repo to the default branch's current commit.
+
+    The public API is unauthenticated. A failed request is stored as null
+    fields plus a note, so listing still finishes.
+    """
+    commit, commit_error = _github_commit(repo_id)
+    branch, branch_error = _github_default_branch(repo_id)
+    pin: dict[str, Any] = {
+        "source": "github",
+        "repo_id": repo_id,
+        "commit": commit,
+        "branch": branch,
+    }
+    errors = [message for message in (commit_error, branch_error) if message]
+    if errors:
+        pin["note"] = "GitHub API request failed: " + "; ".join(errors)
+    return pin
+
+
+def _github_commit(repo_id: str) -> tuple[str | None, str | None]:
+    url = f"{_GITHUB_API}/{repo_id}/commits/HEAD"
+    try:
+        response = requests.get(
+            url,
+            headers={
+                "Accept": "application/vnd.github.sha",
+                "User-Agent": "med-image-index",
+            },
+            timeout=(10, 30),
+        )
+    except requests.RequestException as exc:
+        return None, _request_error(exc)
+    try:
+        response.raise_for_status()
+        return _commit_sha(response), None
+    except (requests.RequestException, ValueError) as exc:
+        return None, _request_error(exc)
+    finally:
+        response.close()
+
+
+def _commit_sha(response: requests.Response) -> str:
+    text = response.text.strip()
+    # The sha media type returns the hash itself. A JSON body still has .sha.
+    if text.startswith("{"):
+        payload = response.json()
+        sha = payload.get("sha") if isinstance(payload, dict) else None
+    else:
+        sha = text
+    if not isinstance(sha, str) or _COMMIT_SHA.fullmatch(sha) is None:
+        raise ValueError(f"commit SHA was {text[:80]!r}")
+    return sha
+
+
+def _github_default_branch(repo_id: str) -> tuple[str | None, str | None]:
+    url = f"{_GITHUB_API}/{repo_id}"
+    try:
+        response = requests.get(
+            url,
+            headers={
+                "Accept": "application/vnd.github+json",
+                "User-Agent": "med-image-index",
+            },
+            timeout=(10, 30),
+        )
+    except requests.RequestException as exc:
+        return None, _request_error(exc)
+    try:
+        response.raise_for_status()
+        payload = response.json()
+        branch = payload.get("default_branch") if isinstance(payload, dict) else None
+        if not isinstance(branch, str) or not branch.strip():
+            raise ValueError("response had no default branch")
+        return branch.strip(), None
+    except (requests.RequestException, ValueError) as exc:
+        return None, _request_error(exc)
+    finally:
+        response.close()
+
+
+def _request_error(exc: Exception) -> str:
+    message = " ".join(str(exc).split())
+    if not message:
+        return exc.__class__.__name__
+    if message.startswith(exc.__class__.__name__):
+        return message
+    return f"{exc.__class__.__name__}: {message}"
 
 
 def _remote_pin(url: str) -> tuple[int | None, str | None, str | None]:
