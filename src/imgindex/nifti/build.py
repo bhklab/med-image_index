@@ -277,37 +277,127 @@ def _assign_roi(
 
     if isinstance(rule, RoiConstant):
         names = rule.constant
+        roi.loc[is_mask] = names
     elif isinstance(rule, RoiLabelsFile):
-        names = _labels_text(cfg, rule, build_dir)
+        roi = _labels_for_rows(frame, roi, cfg, rule, build_dir)
     else:
         raise BuildError("roi_names: unsupported rule")
-    roi.loc[is_mask] = names
     frame = frame.copy()
     frame["ROINames"] = roi
     return frame, placeholder_cols
 
 
-def _labels_text(cfg: CollectionConfig, rule: RoiLabelsFile, build_dir: Path) -> str:
-    path = fetch_member(cfg, rule.labels_file, build_dir / "fetched")
+_PLACEHOLDER_TOKEN = re.compile(r"\{(\w+)(?::\w+)?\}")
+
+
+def _labels_for_rows(
+    frame: pd.DataFrame,
+    roi: pd.Series,
+    cfg: CollectionConfig,
+    rule: RoiLabelsFile,
+    build_dir: Path,
+) -> pd.Series:
+    """Resolve each mask's legend and join its names.
+
+    Distinct resolved paths are fetched once. A labels file with no
+    placeholders is one path for every mask, which is the previous behaviour.
+    """
+    texts: dict[str, str] = {}
+    for idx in frame.index[frame["file_type"] == "mask"]:
+        member_id = _resolve_template(
+            rule.labels_file, frame.loc[idx], field="roi_names.labels_file"
+        )
+        if member_id not in texts:
+            texts[member_id] = _labels_text(cfg, rule, build_dir, member_id)
+        roi.loc[idx] = texts[member_id]
+    return roi
+
+
+def _resolve_template(template: str, row: pd.Series, *, field: str) -> str:
+    def replace(match: re.Match[str]) -> str:
+        name = match.group(1)
+        if name not in row.index:
+            raise BuildError(
+                f"{field}: placeholder {name!r} is not a column for {row['filepath']}"
+            )
+        value = row[name]
+        if pd.isna(value) or str(value) == "":
+            raise BuildError(
+                f"{field}: placeholder {name!r} is empty for {row['filepath']}"
+            )
+        return str(value)
+
+    return _PLACEHOLDER_TOKEN.sub(replace, template)
+
+
+def _labels_text(
+    cfg: CollectionConfig,
+    rule: RoiLabelsFile,
+    build_dir: Path,
+    member_id: str,
+) -> str:
+    path = fetch_member(cfg, member_id, build_dir / "fetched")
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         raise BuildError(
-            f"roi_names.labels_file: {rule.labels_file} is not valid JSON"
+            f"roi_names.labels_file: {member_id} is not valid JSON"
         ) from exc
     if not isinstance(payload, dict) or rule.key not in payload:
         raise BuildError(
-            f"roi_names.labels_file: key {rule.key!r} was not found in "
-            f"{rule.labels_file}"
+            f"roi_names.labels_file: key {rule.key!r} was not found in {member_id}"
         )
     labels = payload[rule.key]
-    if not isinstance(labels, dict):
+    if not isinstance(labels, dict) or not labels:
         raise BuildError(
-            f"roi_names.key: {rule.key!r} must be a dict whose values are names"
+            f"roi_names.key: {rule.key!r} in {member_id} must be a non-empty object"
         )
+    names = _ordered_label_names(labels, member_id, rule.key)
     excluded = set(rule.exclude)
-    names = [str(value) for value in labels.values() if str(value) not in excluded]
-    return rule.sep.join(names)
+    kept = [name for name in names if name not in excluded]
+    return rule.sep.join(kept)
+
+
+def _ordered_label_names(
+    labels: dict[object, object], member_id: str, key: str
+) -> list[str]:
+    """Accept id->name and name->id maps. Order follows the numeric id."""
+    values = list(labels.values())
+    names_by_id: list[tuple[int, str]] = []
+    if all(isinstance(value, str) for value in values):
+        for label_id, name in labels.items():
+            names_by_id.append((_label_id(label_id, member_id, key), str(name)))
+    elif all(_is_label_id(value) for value in values):
+        for name, label_id in labels.items():
+            names_by_id.append((_label_id(label_id, member_id, key), str(name)))
+    else:
+        raise BuildError(
+            f"roi_names.key: {key!r} in {member_id} must be id->name "
+            "(values are names) or name->id (values are ids)"
+        )
+    names_by_id.sort(key=lambda item: item[0])
+    return [name for _label, name in names_by_id]
+
+
+def _is_label_id(value: object) -> bool:
+    if isinstance(value, (bool, str)):
+        return False
+    return isinstance(value, (int, float))
+
+
+def _label_id(value: object, member_id: str, key: str) -> int:
+    if isinstance(value, bool) or (
+        isinstance(value, float) and not float(value).is_integer()
+    ):
+        raise BuildError(
+            f"roi_names.key: {key!r} in {member_id} has a non-integer id {value!r}"
+        )
+    try:
+        return int(value)
+    except (TypeError, ValueError) as exc:
+        raise BuildError(
+            f"roi_names.key: {key!r} in {member_id} has a non-integer id {value!r}"
+        ) from exc
 
 
 def _sample_ids(

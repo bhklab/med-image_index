@@ -159,6 +159,14 @@ Other forms:
 
 - `modality: {constant: CT}` or `modality: {placeholder: Sequence, values: {"t2.*": MR, "ct": CT}}` (regex, first full match wins).
 - `roi_names: {placeholder: ROIName}` when each mask file is one structure (e.g. `.../segmentations/{ROIName}.nii.gz`), or `roi_names: {constant: "liver, liver tumour"}`.
+- `roi_names.labels_file` may contain `{Placeholder}` tokens, resolved per mask from that mask's placeholder values. Each distinct file is fetched once. The `labels` object may be id->name (`{"0": "background", "1": "liver"}`, Medical Decathlon) or name->id (`{"background": 0, "liver": 1}`, MSWAL). Names are written in id order. `exclude` drops names before joining.
+
+```yaml
+roi_names:
+  labels_file: "{Task}/dataset.json"
+  key: labels
+  exclude: [background]
+```
 - Sources: `{source: huggingface, repo_id: org/name, revision: <40-hex SHA>}` (required), `{source: http, url: ...}`, `{source: dropbox, url: ...}`, `{source: s3, ...}`, `{source: github, repo_id: ...}`, or `{source: composite, sources: [...]}` for data split across hosts (e.g. images on Hugging Face, labels as a tarball).
 - `SampleID` comes from the placeholders shared by the scan and mask patterns, so name them identically in both.
 

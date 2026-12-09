@@ -423,6 +423,70 @@ def test_unvouched_patient_id_column_is_rejected(
         build_index(cfg, _listing(PATIENT_MEMBERS), tmp_path / "build")
 
 
+def test_labels_file_per_group_and_both_map_shapes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    members = [
+        "Task01_Brain/imagesTr/BRATS_001.nii.gz",
+        "Task01_Brain/labelsTr/BRATS_001.nii.gz",
+        "Task01_Brain/imagesTr/BRATS_002.nii.gz",
+        "Task01_Brain/labelsTr/BRATS_002.nii.gz",
+        "Task03_Liver/imagesTr/liver_01.nii.gz",
+        "Task03_Liver/labelsTr/liver_01.nii.gz",
+    ]
+    cfg = _config(
+        tmp_path,
+        f"""
+name: Decathlon
+category: human
+source:
+  source: zenodo
+  file_type: nifti
+  record_id: "1"
+{LICENCE}
+patterns:
+  scan: "{{Task}}/images{{Split}}/{{CaseID}}.nii.gz"
+  mask: "{{Task}}/labels{{Split}}/{{CaseID}}.nii.gz"
+modality:
+  constant: MR
+body_part: null
+roi_names:
+  labels_file: "{{Task}}/dataset.json"
+  key: labels
+  exclude: [background]
+""",
+    )
+    fetched: list[str] = []
+
+    def fetch(cfg, member_id: str, dest_dir: Path) -> Path:
+        fetched.append(member_id)
+        return _files(
+            {
+                # id -> name, inserted out of id order (Medical Decathlon).
+                "Task01_Brain/dataset.json": (
+                    '{"labels": {"2": "edema", "0": "background", "1": "necrotic"}}'
+                ),
+                # name -> id (MSWAL).
+                "Task03_Liver/dataset.json": (
+                    '{"labels": {"liver": 1, "background": 0, "tumour": 2}}'
+                ),
+            }
+        )(cfg, member_id, dest_dir)
+
+    monkeypatch.setattr("imgindex.nifti.build.fetch_member", fetch)
+    index = build_index(cfg, _listing(members), tmp_path / "build").index
+    masks = index[index["file_type"] == "mask"]
+    by_task = {task: set(group["ROINames"]) for task, group in masks.groupby("Task")}
+    assert by_task == {
+        "Task01_Brain": {"necrotic, edema"},
+        "Task03_Liver": {"liver, tumour"},
+    }
+    assert fetched == [
+        "Task01_Brain/dataset.json",
+        "Task03_Liver/dataset.json",
+    ]
+
+
 def test_missing_licence_gives_null_licence_column(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

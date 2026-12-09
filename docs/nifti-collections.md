@@ -6,6 +6,8 @@ A NIfTI collection is indexed from the source's remote file listing. The images 
 
 Each collection is one file, `collections/<Name>/collection.yaml`. `<Name>` is the collection's name in the index. The config reference, including source types, patterns, modality rules and metadata joins, is [`skills/index-nifti-collection/SKILL.md`](../skills/index-nifti-collection/SKILL.md).
 
+`roi_names.labels_file` may contain placeholders such as `{Task}/dataset.json`. Each mask resolves that path from its own placeholder values, and each distinct file is fetched once. The label object may map ids to names or names to ids; names are written in id order.
+
 ## Build
 
 ```bash

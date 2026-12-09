@@ -123,7 +123,12 @@ class RoiConstant(StrictModel):
 
 
 class RoiLabelsFile(StrictModel):
-    """JSON object of names, joined for every mask."""
+    """JSON object of names, joined for every mask.
+
+    ``labels_file`` may contain ``{Placeholder}`` tokens. Each mask resolves
+    them from its own placeholder values, so one collection can use a
+    different legend per group (for example ``{Task}/dataset.json``).
+    """
 
     labels_file: str
     key: str
