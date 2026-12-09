@@ -7,10 +7,12 @@ import statistics
 from collections.abc import Iterable
 from dataclasses import dataclass
 from fnmatch import fnmatch
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+from urllib.parse import urlparse
 
 import pandas as pd
 import pyarrow.parquet as pq
+from imgnet.utils.archive import TAR_EXTENSIONS, RemoteArchive
 
 from imgindex.nifti.build import BuildResult
 from imgindex.nifti.config import CollectionConfig, RoiLabelsFile
@@ -101,22 +103,101 @@ def run_spotcheck(
     downloader = cfg.source_obj.get_downloader()
     destination = Path(build_dir) / "spotcheck"
     destination.mkdir(parents=True, exist_ok=True)
-    # One batch: a tarball source streams the whole archive on every call.
-    download_error: Exception | None = None
-    if chosen:
+    # A tar download streams the whole archive, so members of one tar share a
+    # call. Everything else is fetched on its own: one timed-out archive must
+    # not mark files from a different call as failed.
+    download_errors: dict[str, Exception] = {}
+    tar_keys = _tar_keys(cfg.source_obj)
+    single_tar = _is_single_tar_source(cfg.source_obj)
+    members = [member for member, _kind in chosen]
+    for group in _download_groups(members, tar_keys, single_tar=single_tar):
         try:
-            downloader.download(
-                destination,
-                instance_ids=[member for member, _kind in chosen],
-            )
-        except Exception as exc:  # noqa: BLE001 — a failed batch still reports each file
-            download_error = exc
+            downloader.download(destination, instance_ids=group)
+        except Exception as exc:  # noqa: BLE001 — one call must not fail the others
+            for member in group:
+                download_errors[member] = exc
     checks = [
-        _check_member(destination, member, kind, download_error)
+        _check_member(destination, member, kind, download_errors.get(member))
         for member, kind in chosen
     ]
     checks.sort(key=lambda item: (0 if item[1] == "scan" else 1, item[0]))
     return SpotCheck(checks=checks)
+
+
+def _download_groups(
+    members: list[str],
+    tar_keys: list[str],
+    *,
+    single_tar: bool,
+) -> list[list[str]]:
+    """Split members into one call each, except files that share a tar."""
+    groups: list[list[str]] = []
+    index_by_key: dict[str, int] = {}
+    for member in members:
+        key = _tar_group_key(member, tar_keys, single_tar=single_tar)
+        if key is None:
+            groups.append([member])
+            continue
+        existing = index_by_key.get(key)
+        if existing is None:
+            index_by_key[key] = len(groups)
+            groups.append([member])
+        else:
+            groups[existing].append(member)
+    return groups
+
+
+def _tar_group_key(
+    member: str,
+    tar_keys: list[str],
+    *,
+    single_tar: bool,
+) -> str | None:
+    """Return the tar this member belongs to, or None when it is fetched alone.
+
+    ``single_tar`` is a source whose only URL is one tarball, so every member
+    comes out of that archive even when the id has no archive prefix.
+    """
+    parts = PurePosixPath(member).parts
+    for index, part in enumerate(parts):
+        extension = RemoteArchive.archive_extension_from(part)
+        if extension in TAR_EXTENSIONS:
+            return "/".join(parts[: index + 1])
+
+    matches = [key for key in tar_keys if member == key or member.startswith(key + "/")]
+    if matches:
+        return max(matches, key=len)
+    if single_tar:
+        return tar_keys[0] if tar_keys else "tar"
+    return None
+
+
+def _source_leaves(source: object) -> list[object]:
+    if getattr(source, "source", None) == "composite":
+        return list(getattr(source, "sources", []))
+    return [source]
+
+
+def _tar_keys(source: object) -> list[str]:
+    """Archive filename and extensionless stem for each tar URL in the source."""
+    keys: list[str] = []
+    for leaf in _source_leaves(source):
+        url = getattr(leaf, "url", None)
+        if not isinstance(url, str):
+            continue
+        name = PurePosixPath(urlparse(url).path).name
+        if RemoteArchive.archive_extension_from(name) not in TAR_EXTENSIONS:
+            continue
+        keys.append(name)
+        keys.append(RemoteArchive.archive_stem(name))
+    return keys
+
+
+def _is_single_tar_source(source: object) -> bool:
+    if getattr(source, "source", None) == "composite":
+        return False
+    keys = _tar_keys(source)
+    return bool(keys)
 
 
 def _title(cfg: CollectionConfig, listing: Listing) -> str:
