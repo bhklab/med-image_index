@@ -1,6 +1,6 @@
 # Review: Prostate158
 
-Listed 2026-12-08T16:45:11.235931+00:00; members_sha256 5fabccc3ee6e; 847 members.
+Listed 2026-12-09T05:29:14.701815+00:00; members_sha256 5fabccc3ee6e; 847 members.
 
 ## Source and licence
 
@@ -70,7 +70,49 @@ Samples outside median ± 3·MAD (median 1, MAD 1): 0
 
 ## Compared with the published collection
 
-No published collection named Prostate158.
+| Modality | Before | After |
+| --- | ---: | ---: |
+| MR | 473 | 417 |
+| SEG | 371 | 371 |
+
+Samples: 473 → 417
+
+SampleIDs added: 240
+
+```
+20_adc
+20_dwi
+20_t2
+21_adc
+21_dwi
+21_t2
+22_adc
+22_dwi
+22_t2
+23_adc
+```
+
+showing 10 of 240
+
+SampleIDs removed: 296
+
+```
+020_adc
+020_dwi
+020_t2
+021_adc
+021_dwi
+021_t2
+022_adc
+022_dwi
+022_empty
+022_t2
+```
+
+showing 10 of 296
+
+Columns added: Category, Licence, PatientID, ROI, Reader, Sequence
+Columns removed: class, direction, dtype_numpy, dtype_str, hash, mask.bbox.max_coord, mask.bbox.min_coord, mask.bbox.size, mask.elongation, mask.equivalent_ellipsoid_diameters, mask.equivalent_spherical_perimeter, mask.equivalent_spherical_radius, mask.feret_diameter, mask.flatness, mask.roundness, mask.volume_count, mask_type, max, mean, min, ndim, nvoxels, origin, phase, reference_scan, scan_number, size, spacing, std, sum, variance
 
 ## Spot check
 
