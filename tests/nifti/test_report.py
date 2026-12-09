@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import nibabel as nib
+import numpy as np
 import pandas as pd
 import pytest
 import SimpleITK as sitk
@@ -403,6 +405,38 @@ roi_names:
     assert kind == "scan"
     assert ok is False
     assert detail
+
+
+def test_spotcheck_accepts_a_header_nibabel_can_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cfg = _spot_cfg(tmp_path, "Skew")
+
+    def writer(output_path: Path, instance_ids: list[str]) -> None:
+        affine = np.eye(4)
+        # Real TotalSegmentator MRI case: sform is just off orthonormal.
+        affine[0, 1] = 1.6e-4
+        image = nib.Nifti1Image(np.zeros((4, 4, 4), dtype=np.uint8), affine)
+        for member in instance_ids:
+            target = output_path / member
+            target.parent.mkdir(parents=True, exist_ok=True)
+            nib.save(image, target)
+
+    _patch_downloader(monkeypatch, writer)
+    spot = run_spotcheck(cfg, _spot_result(), tmp_path / "build", n_scans=1, n_masks=0)
+    member, kind, ok, detail = spot.checks[0]
+    assert (member, kind, ok) == ("s1/ct.nii.gz", "scan", True)
+    assert detail.startswith("(nibabel) 4×4×4 × 1×1×1")
+    assert "orthonormal" in detail
+    text = render_report(
+        cfg,
+        _listing(["s1/ct.nii.gz"]),
+        _spot_result(),
+        published_dir=None,
+        spotcheck=spot,
+    )
+    assert "ok (nibabel)" in text
+    assert "SimpleITK:" in text
 
 
 def _six_members() -> tuple[list[str], list[str]]:

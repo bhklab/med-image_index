@@ -27,8 +27,8 @@ class SpotCheck:
     """Header reads for a random sample of indexed files.
 
     ``checks`` holds ``(member, kind, ok, detail)``. ``kind`` is ``scan`` or
-    ``mask``. ``detail`` is size×spacing when ``ok`` is true, otherwise the
-    error from that file.
+    ``mask``. ``detail`` is size×spacing when ``ok`` is true, with a nibabel
+    note when SimpleITK refused the file. Otherwise it is that file's error.
     """
 
     checks: list[tuple[str, str, bool, str]]
@@ -443,9 +443,38 @@ def _check_member(
             return member, kind, False, _error_detail(download_error)
         return member, kind, False, "not downloaded"
     try:
-        return member, kind, True, _header_detail(found)
+        detail, note = _header_reading(found)
     except Exception as exc:  # noqa: BLE001 — one bad file must not stop the sample
         return member, kind, False, _error_detail(exc)
+    if note:
+        # SimpleITK refused the file; nibabel still read the header.
+        return member, kind, True, f"(nibabel) {detail} ({note})"
+    return member, kind, True, detail
+
+
+def _header_reading(path: Path) -> tuple[str, str | None]:
+    """Return geometry, and a note when only nibabel could read the file."""
+    sitk_failure: Exception | None = None
+    try:
+        return _header_detail(path), None
+    except Exception as exc:  # noqa: BLE001 — nibabel may still read it
+        sitk_failure = exc
+        note = f"SimpleITK: {_error_detail(exc)}"
+    try:
+        return _nibabel_header(path), note
+    except Exception:  # noqa: BLE001 — report the SimpleITK error that refused the file
+        assert sitk_failure is not None
+        raise sitk_failure from None
+
+
+def _nibabel_header(path: Path) -> str:
+    import nibabel as nib
+
+    image = nib.load(str(path))
+    shape = tuple(int(dim) for dim in image.shape)
+    zooms = image.header.get_zooms()
+    spacing = tuple(float(zooms[index]) for index in range(len(shape)))
+    return f"{_join_dims(shape)} × {_join_dims(spacing)}"
 
 
 def _header_detail(path: Path) -> str:
