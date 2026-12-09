@@ -1,6 +1,6 @@
 # Review: PANORAMA
 
-Listed 2026-12-08T18:56:54.011029+00:00; members_sha256 789224f95297; 4485 members.
+Listed 2026-12-09T06:39:18.662405+00:00; members_sha256 789224f95297; 4485 members.
 
 ## Source and licence
 
@@ -65,7 +65,19 @@ Joined columns: PatientID, anonymized_study_date, patient_age, patient_sex, scan
 
 ## Compared with the published collection
 
-No published collection named PANORAMA.
+| Modality | Before | After |
+| --- | ---: | ---: |
+| CT | 2238 | 2238 |
+| SEG | 2238 | 2238 |
+
+Samples: 2238 → 2238
+
+SampleIDs added: 0
+
+SampleIDs removed: 0
+
+Columns added: Annotation, Batch, Category, Licence, PatientID, SeriesID, StudyID
+Columns removed: PANORAMA_patient_id, PANORAMA_study_id, label_type, reference_scan
 
 ## Spot check
 

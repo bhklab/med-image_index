@@ -29,7 +29,7 @@ patterns:
   mask: CancerVerse_Label/CancerVerse/CancerVerse/{SampleID}/segmentations/{ROIName}.nii.gz
 modality:
   constant: CT
-body_part: pelvis, abdomen, and chest
+body_part: CHESTABDPELVIS
 roi_names:
   placeholder: ROIName
 metadata:

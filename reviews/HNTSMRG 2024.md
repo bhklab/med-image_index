@@ -1,6 +1,6 @@
 # Review: HNTSMRG 2024
 
-Listed 2026-12-08T16:43:07.648766+00:00; members_sha256 074b2923767c; 903 members.
+Listed 2026-12-09T05:31:03.242733+00:00; members_sha256 074b2923767c; 903 members.
 
 ## Source and licence
 
@@ -54,7 +54,49 @@ Samples whose mask count differs from the median (median 1, MAD 0): 0
 
 ## Compared with the published collection
 
-No published collection named HNTSMRG 2024.
+| Modality | Before | After |
+| --- | ---: | ---: |
+| MR | 450 | 300 |
+| SEG | 450 | 300 |
+
+Samples: 450 → 300
+
+SampleIDs added: 300
+
+```
+101_midRT
+101_preRT
+103_midRT
+103_preRT
+104_midRT
+104_preRT
+105_midRT
+105_preRT
+107_midRT
+107_preRT
+```
+
+showing 10 of 300
+
+SampleIDs removed: 450
+
+```
+101_midRT_101_midRT
+101_midRT_101_preRT_registered
+101_preRT_101_preRT
+103_midRT_103_midRT
+103_midRT_103_preRT_registered
+103_preRT_103_preRT
+104_midRT_104_midRT
+104_midRT_104_preRT_registered
+104_preRT_104_preRT
+105_midRT_105_midRT
+```
+
+showing 10 of 450
+
+Columns added: Category, Licence, MaskStem, PatientID, ScanStem, Timepoint
+Columns removed: class, direction, dtype_numpy, dtype_str, hash, is_registered, mask.bbox.max_coord, mask.bbox.min_coord, mask.bbox.size, mask.elongation, mask.equivalent_ellipsoid_diameters, mask.equivalent_spherical_perimeter, mask.equivalent_spherical_radius, mask.feret_diameter, mask.flatness, mask.roundness, mask.volume_count, max, mean, min, name, ndim, nvoxels, origin, patient_number, reference_scan, scan_time, size, spacing, std, sum, variance
 
 ## Spot check
 

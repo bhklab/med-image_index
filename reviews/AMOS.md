@@ -1,6 +1,6 @@
 # Review: AMOS
 
-Listed 2026-12-08T18:22:17.585631+00:00; members_sha256 bd4dafdac4d9; 1202 members.
+Listed 2026-12-09T05:32:32.690896+00:00; members_sha256 bd4dafdac4d9; 1202 members.
 
 ## Source and licence
 
@@ -98,7 +98,20 @@ showing 10 of 240
 
 ## Compared with the published collection
 
-No published collection named AMOS.
+| Modality | Before | After |
+| --- | ---: | ---: |
+| CT | 500 | 500 |
+| MR | 100 | 100 |
+| SEG | 360 | 360 |
+
+Samples: 600 → 600
+
+SampleIDs added: 0
+
+SampleIDs removed: 0
+
+Columns added: Category, Licence
+Columns removed: class, direction, dtype_numpy, dtype_str, hash, mask.bbox.max_coord, mask.bbox.min_coord, mask.bbox.size, mask.elongation, mask.equivalent_ellipsoid_diameters, mask.equivalent_spherical_perimeter, mask.equivalent_spherical_radius, mask.feret_diameter, mask.flatness, mask.roundness, mask.volume_count, max, mean, min, ndim, nvoxels, origin, reference_scan, size, spacing, std, sum, variance
 
 ## Spot check
 

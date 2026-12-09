@@ -34,7 +34,7 @@ patterns:
   mask: HNTSMRG24_train/{PatientID:d}/{Timepoint}/{MaskStem}_mask.nii.gz
 modality:
   constant: MR
-body_part: head and neck
+body_part: HEADNECK
 roi_names:
   constant: "GTVp, GTVn"
 patient_id:

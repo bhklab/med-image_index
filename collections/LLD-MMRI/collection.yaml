@@ -36,7 +36,7 @@ patterns:
   mask: labels/{PatientID}_{LesionCategory:d}_{Sequence}.nii.gz
 modality:
   constant: MR
-body_part: liver
+body_part: LIVER
 roi_names:
   constant: liver lesion
 patient_id:

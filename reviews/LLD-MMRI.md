@@ -1,6 +1,6 @@
 # Review: LLD-MMRI
 
-Listed 2026-12-08T18:22:21.996232+00:00; members_sha256 effe31a063de; 7971 members.
+Listed 2026-12-09T05:31:58.079499+00:00; members_sha256 effe31a063de; 7971 members.
 
 ## Source and licence
 
@@ -52,7 +52,49 @@ Samples whose mask count differs from the median (median 1, MAD 0): 0
 
 ## Compared with the published collection
 
-No published collection named LLD-MMRI.
+| Modality | Before | After |
+| --- | ---: | ---: |
+| MR | 3984 | 3984 |
+| SEG | 3984 | 3984 |
+
+Samples: 498 → 3984
+
+SampleIDs added: 3984
+
+```
+MR-391135_1_C+A
+MR-391135_1_C+Delay
+MR-391135_1_C+V
+MR-391135_1_C-pre
+MR-391135_1_DWI
+MR-391135_1_InPhase
+MR-391135_1_OutPhase
+MR-391135_1_T2WI
+MR-398189_1_C+A
+MR-398189_1_C+Delay
+```
+
+showing 10 of 3984
+
+SampleIDs removed: 498
+
+```
+MR-391135
+MR-398189
+MR-398374
+MR-400851
+MR-401097
+MR-410252
+MR-411388
+MR-445345
+MR-451771
+MR-452274
+```
+
+showing 10 of 498
+
+Columns added: Category, LesionCategory, Licence, PatientID, Sequence
+Columns removed: ImageID, Phase, class, mask.bbox.max_coord, mask.bbox.min_coord, mask.bbox.size, origin, reference_scan, spacing
 
 ## Spot check
 

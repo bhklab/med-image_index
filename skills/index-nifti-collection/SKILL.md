@@ -12,7 +12,7 @@ A person reviews every result. You never publish.
 ## Hard rules
 
 - **Never push, upload or open a PR on the Hugging Face index** (`bhklab2026/med-image-index`). The built index stays local in `indexed_datasets/` (git-ignored).
-- **Never guess a licence or a version.** Read them from the source (record page, dataset card, LICENSE file, paper). If you can't find a licence, set `spdx: null` with a `note` saying where you looked, and say so in your final message. If the source has versions, pin the one you index.
+- **Never guess a licence or a version.** Read them from the source (record page, dataset card, LICENSE file, paper, and data files such as `dataset.json`). If you can't find a licence, set `spdx: null` with a `note` saying where you looked, and say so in your final message. If the source has versions, pin the one you index.
 - **Don't edit indexer code** (`src/imgindex/`) to make a collection pass. If the indexer can't express what the dataset needs, stop and report what's missing.
 - **Don't hand-edit outputs** (`indexed_datasets/`, `reviews/`, `build/`). Change the config and re-run.
 - Don't download whole archives or image folders.
@@ -36,17 +36,23 @@ From the dataset's landing page or DOI, record:
 - the modality of the scans, the body part as the source states it, and how masks and labels are laid out;
 - the category: `human`, `phantom`, `animal` or `synthetic`.
 
-Hugging Face commit SHA:
+Pinning:
+
+- Zenodo: every version has its own record ID. Use the record of the version you index, not the concept DOI. Check whether a newer version exists: `https://zenodo.org/api/records/<id>/versions/latest`. `https://zenodo.org/api/records/<id>` shows `metadata.version`, `metadata.license` and the files.
+- Hugging Face commit SHA:
 
 ```bash
 pixi run python -c "from huggingface_hub import HfApi; print(HfApi().dataset_info('<org>/<repo>').sha)"
 ```
 
-Zenodo: every version has its own record ID. Use the record of the version you index, not the concept DOI. `https://zenodo.org/api/records/<id>` shows `metadata.version`, `metadata.license` and the files.
+- A single GitHub file: pin it as an `http` source, `https://raw.githubusercontent.com/<org>/<repo>/<commit>/<path>`.
+- An S3 object: pin it with `?versionId=` on the URL.
 
 ### 2. Write a first config and list the files
 
 Create `collections/<Name>/collection.yaml` with the source, licence and your best guess at the patterns (reference below). `<Name>` is the collection name in the index; when re-indexing an existing collection, reuse its exact name.
+
+Before the first listing, check archive sizes. List the smallest archive first so you learn the layout before spending time on the large ones. Tar archives are streamed in full to list them, so a large tar is slow and a dropped connection loses the listing. After one failed retry, stop and report what failed. Don't keep retrying.
 
 ```bash
 pixi run index-nifti <Name> --no-spotcheck
@@ -71,7 +77,9 @@ Set `patient_id` only when a column really identifies a patient. Many sources sh
 
 `category` and the licence are written to every row as the `Category` and `Licence` columns, so don't keep source columns with those names (rename them).
 
-Files inside an HTTP or Dropbox archive are listed twice, with and without the archive's name as the first folder. Write the pattern for **one** form, the one with the archive name, so each file matches once.
+Any archive (zip or tar, on any host) is listed twice: once with the archive stem as the first folder, and once without it. `imgnet` also drops a first folder inside the archive when that folder has the archive's own name. Write patterns for the form **with** the archive stem, and check them against the real listing, so each file matches once.
+
+`body_part` is a DICOM Body Part Examined defined term (PS3.16 CID 4031 and the correspondence table in PS3.16 Annex L, formerly PS3.3 Annex L): for example `ABDOMEN`, `KIDNEY`, `LIVER`, `PROSTATE`, `HEADNECK`, `LUNG`, `CHESTABDPELVIS`, `JAW`, `BRAIN`, `WHOLEBODY`. Keep the source's own wording in the review notes and in your final message. For a collection that spans several regions, set `body_part: null` today (see docs/nifti-collections.md).
 
 ### 4. Run and read the report
 
@@ -81,8 +89,8 @@ pixi run index-nifti <Name> --no-spotcheck
 
 Open `reviews/<Name>.md` and work through it:
 
-- **Unmatched NIfTI files:** every one is either fixed by a pattern or excluded with an `exclude` rule and a reason (for example, an unlabelled test split). Don't leave unexplained unmatched files.
-- **Scans without masks and masks without scans:** explain them or fix the patterns. Some datasets really do ship unlabelled scans; say so in your final message.
+- **Unmatched NIfTI files:** every one is either fixed by a pattern or excluded with an `exclude` rule and a reason. Don't leave unexplained unmatched files.
+- **Scans without masks and masks without scans:** explain them or fix the patterns. Unlabelled test scans stay in the index as scans without masks; say so in your final message.
 - **Unusual mask counts:** check a few by hand in `members.txt`.
 - **Metadata join:** unmatched keys usually mean `join.extract` or the key column is wrong.
 - **Compared with the published collection** (when re-indexing): explain every difference in rows or samples.
@@ -93,70 +101,78 @@ Repeat until it's clean, then run once more with the spot check, which downloads
 pixi run index-nifti <Name>
 ```
 
-All six must be `ok`.
+All six must be `ok`. If a file fails only because SimpleITK rejects a slightly non-orthonormal header, and the file is otherwise valid, say so in your final message and move on.
 
 ### 5. Hand over for review
 
-Commit `collections/<Name>/collection.yaml` and `reviews/<Name>.md` on a branch and open a GitHub PR on `bhklab/med-image_index`, unless you were told not to open one. Don't commit `indexed_datasets/` or `build/`. In the PR description and your final message, give:
+Commit `collections/<Name>/collection.yaml` and `reviews/<Name>.md` on a branch. Open a GitHub PR on `bhklab/med-image_index` only when you were asked to. Don't commit `indexed_datasets/` or `build/`. In the report (and the PR description, when you open one), give:
 
 - the source, its pinned version and the licence (with the evidence URL);
 - rows by modality, samples, unmatched and excluded counts;
-- anything you couldn't resolve, and every judgement call (exclusions, modality rules, body part).
+- anything you couldn't resolve, and every judgement call (exclusions, modality rules, body part, with the source's own wording for the body part).
+
+## Judgement calls
+
+- **Derived copies** (registered, interpolated, resampled) are excluded, with a reason.
+- **Placeholder or empty files** are excluded, with a reason.
+- **Unlabelled test scans** are kept as scans without masks.
+- **Licence conflicts:** the version-specific record, or the dataset card, wins. Quote the other statements in `licence.note`. Set `spdx: null` only when nothing settles which statement wins.
+- **Licences inside data files** (`dataset.json` and similar) count. Read them.
+- **A data-use agreement:** quote its terms in `licence.note`.
+- **ROI names** are anatomical structures. Never use modality codes (`CT`, `MR`, `SEG`) as ROI names.
+- **A 4D file** is one row.
 
 ## Config reference
 
+The names, record and paths below are fictional. Check every real collection against its listing.
+
 ```yaml
-name: AMOS                      # collection name in the index
-category: human                 # human | phantom | animal | synthetic
-citation: 10.5281/zenodo.7155725
-homepage: https://amos22.grand-challenge.org/
-description: >-                 # one paragraph from the source; goes into source.json
+name: NORDLIVER                # collection name in the index
+category: human                # human | phantom | animal | synthetic
+citation: 10.5281/zenodo.8841203
+homepage: https://example.org/nordliver
+description: >-                # one paragraph from the source; goes into source.json
   ...
-source:                         # an imgnet source payload; file_type is always nifti
+source:                        # an imgnet source payload; file_type is always nifti
   source: zenodo
   file_type: nifti
-  record_id: "7155725"          # version-specific record
+  record_id: "8841203"         # version-specific record
 licence:
-  spdx: CC-BY-4.0               # or null, with a note
-  evidence_url: https://zenodo.org/records/7155725
+  spdx: CC-BY-4.0              # or null, with a note
+  evidence_url: https://zenodo.org/records/8841203
   checked_on: 2026-12-07
   note: null
-patterns:                       # {Placeholder} = one path segment; {Placeholder:d} = digits
-                                # {_} = one segment (or part of one) that is not a column
-  scan: amos22/amos22/images{Split}/amos_{ImageID:d}.nii.gz
-  mask: amos22/amos22/labels{Split}/amos_{ImageID:d}.nii.gz   # or omit if no masks
-modality:                       # scans only; masks are always SEG
-  placeholder: ImageID
-  ranges:
-    - {min: 0, max: 500, value: CT}
-    - {min: 501, value: MR}
-body_part: ABDOMEN              # a DICOM Body Part Examined term, or null
-roi_names:                      # what each mask contains
-  labels_file: amos22/amos22/dataset.json
+patterns:                      # {Placeholder} = one path segment; {Placeholder:d} = digits
+                               # {_} = one segment (or part of one) that is not a column
+  scan: nordliver_v1/images/case_{CaseID:d}.nii.gz
+  mask: nordliver_v1/labels/case_{CaseID:d}.nii.gz   # or omit if no masks
+modality:                      # scans only; masks are always SEG
+  constant: MR
+body_part: LIVER               # a DICOM Body Part Examined term; null if multi-region or unstated
+roi_names:                     # structures in each mask, never a modality code
+  labels_file: nordliver_v1/dataset.json
   key: labels
   exclude: [background]
-metadata:                       # optional per-case table from the source
-  file: amos22/amos22/labeled_data_meta.csv
-  format: csv                   # csv | tsv | xlsx | json
+metadata:                      # optional per-case table from the source
+  file: nordliver_v1/cases.csv
+  format: csv                  # csv | tsv | xlsx | json
   sep: null
   join:
-    index_col: ImageID          # a placeholder from the patterns
-    metadata_col: amos_id
-    extract: null               # regex with one group applied to metadata_col, e.g. '(\d+)'
-  keep: [Patient's Sex, Patient's Age]
-  rename: {Patient's Sex: PatientSex, Patient's Age: PatientAge}
-  duplicates: error          # error (default) | drop
-  records: null              # json only: dotted path to the list of records
-patient_id:                     # optional; omit unless the evidence holds
-  column: Patient ID            # a placeholder or kept metadata column (after rename)
-  evidence: >-                  # why it identifies a patient, not a scan or study
-    The dataset card reports 14,599 patients; the column has 14,599 distinct values.
+    index_col: CaseID          # a placeholder from the patterns
+    metadata_col: case_id
+    extract: null              # regex with one group applied to metadata_col, e.g. '(\d+)'
+  keep: [sex, age_years]
+  rename: {sex: PatientSex, age_years: PatientAge}
+  duplicates: error            # error (default) | drop
+  records: null                # json only: dotted path to the list of records
+patient_id:                    # optional; omit unless the evidence holds
+  column: Patient ID           # a placeholder or kept metadata column (after rename)
+  evidence: >-                 # why it identifies a patient, not a scan or study
+    The dataset card reports 240 patients; the column has 240 distinct values.
 exclude:
-  - glob: "amos22/amos22/imagesTs/*"
-    reason: Test split has no released labels.
+  - glob: nordliver_v1/images_registered/*
+    reason: Resampled copies of the original scans.
 ```
-
-The AMOS paths and metadata column names above are illustrative; check them against the real listing.
 
 Other forms:
 

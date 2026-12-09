@@ -42,7 +42,7 @@ patterns:
   mask: segmentations/case_{CaseID}.nii.gz
 modality:
   constant: CT
-body_part: kidney
+body_part: KIDNEY
 roi_names:
   constant: "kidney, tumor, cyst"
 metadata:

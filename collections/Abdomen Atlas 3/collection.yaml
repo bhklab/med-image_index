@@ -25,7 +25,7 @@ patterns:
   mask: mask_only/{MaskArchive}/{SampleID}/segmentations/{ROIName}.nii.gz
 modality:
   constant: CT
-body_part: abdominal
+body_part: ABDOMEN
 roi_names:
   placeholder: ROIName
 metadata:

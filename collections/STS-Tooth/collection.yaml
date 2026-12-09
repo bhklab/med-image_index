@@ -21,6 +21,6 @@ patterns:
   mask: SD-Tooth/STS-3D-Tooth/{Scope}/Labeled/Mask/{ScanID}.nii.gz
 modality:
   constant: CT
-body_part: tooth
+body_part: JAW
 roi_names:
   constant: tooth

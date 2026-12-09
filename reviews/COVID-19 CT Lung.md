@@ -1,14 +1,14 @@
 # Review: COVID-19 CT Lung
 
-Listed 2026-12-08T16:46:53.126194+00:00; members_sha256 b25ef3c7de3e; 85 members.
+Listed 2026-12-09T05:26:06.074953+00:00; members_sha256 b25ef3c7de3e; 85 members.
 
 ## Source and licence
 
 - record_id=3757476, source=zenodo
 
-- Licence: none (The Zenodo record metadata says cc-by-4.0 (https://zenodo.org/api/records/3757476), but the authors state CC BY-NC-SA with no version: ReadMe.txt in COVID-19-CT-Seg_20cases.zip, the benchmark linked from the record (https://gitee.com/junma11/COVID-19-CT-Seg-Benchmark), and the paper (https://arxiv.org/abs/2004.12537). The ReadMe also points at the upstream volumes (https://academictorrents.com/details/136ffddd0959108becb2b3a86630bec049fcb0ff), which give CC BY-NC-SA 2.0. Those statements disagree, so no SPDX id is set.)
+- Licence: CC-BY-4.0
 - Evidence URL: https://zenodo.org/records/3757476
-- Checked on: 2026-12-08
+- Checked on: 2026-12-09
 - Citation: 10.5281/zenodo.3757476
 - Category: human
 - Homepage: https://zenodo.org/records/3757476
@@ -53,7 +53,19 @@ Samples whose mask count differs from the median (median 3, MAD 0): 0
 
 ## Compared with the published collection
 
-No published collection named COVID-19 CT Lung.
+| Modality | Before | After |
+| --- | ---: | ---: |
+| CT | 20 | 20 |
+| SEG | 60 | 60 |
+
+Samples: 20 → 20
+
+SampleIDs added: 0
+
+SampleIDs removed: 0
+
+Columns added: Category, Licence
+Columns removed: ImageID, class, direction, dtype_numpy, dtype_str, hash, mask.bbox.max_coord, mask.bbox.min_coord, mask.bbox.size, mask.elongation, mask.equivalent_ellipsoid_diameters, mask.equivalent_spherical_perimeter, mask.equivalent_spherical_radius, mask.feret_diameter, mask.flatness, mask.roundness, mask.volume_count, max, mean, min, ndim, nvoxels, origin, reference_scan, size, spacing, std, sum, variance
 
 ## Spot check
 
