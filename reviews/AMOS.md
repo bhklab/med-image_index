@@ -52,6 +52,8 @@ Distinct ROI names: 15
 
 Unmatched NIfTI members: 0
 
+Files matched by both scan and mask patterns: 0
+
 Non-NIfTI members ignored: 6
 
 Excluded: 236
@@ -96,6 +98,28 @@ Ts_146: 0
 
 showing 10 of 240
 
+## Metadata join
+
+Index keys matched: 598
+Index keys unmatched: 2
+
+```
+500
+600
+```
+
+Metadata keys with no index match: 0
+
+Dropped duplicate metadata keys: 1
+
+```
+500
+```
+
+Scans that lost metadata: 1
+
+Joined columns: BirthDate, PatientSex, PatientAge, ScannerModel, Manufacturer, AcquisitionDate, Site
+
 ## Compared with the published collection
 
 | Modality | Before | After |
@@ -110,7 +134,7 @@ SampleIDs added: 0
 
 SampleIDs removed: 0
 
-Columns added: Category, Licence
+Columns added: AcquisitionDate, BirthDate, Category, Licence, Manufacturer, PatientAge, PatientSex, ScannerModel, Site
 Columns removed: class, direction, dtype_numpy, dtype_str, hash, mask.bbox.max_coord, mask.bbox.min_coord, mask.bbox.size, mask.elongation, mask.equivalent_ellipsoid_diameters, mask.equivalent_spherical_perimeter, mask.equivalent_spherical_radius, mask.feret_diameter, mask.flatness, mask.roundness, mask.volume_count, max, mean, min, ndim, nvoxels, origin, reference_scan, size, spacing, std, sum, variance
 
 ## Spot check

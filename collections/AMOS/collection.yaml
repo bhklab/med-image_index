@@ -39,6 +39,30 @@ roi_names:
   labels_file: amos22/dataset.json
   key: labels
   exclude: [background]
+metadata:
+  file: labeled_data_meta_0000_0599.csv
+  format: csv
+  # amos_id 500 appears twice, with different scanners, so that case is ambiguous.
+  duplicates: drop
+  join:
+    index_col: ImageID
+    metadata_col: amos_id
+  keep:
+    - Patient's Birth Date
+    - Patient's Sex
+    - Patient's Age
+    - Manufacturer's Model Name
+    - Manufacturer
+    - Acquisition Date
+    - Site
+  rename:
+    Patient's Birth Date: BirthDate
+    Patient's Sex: PatientSex
+    Patient's Age: PatientAge
+    Manufacturer's Model Name: ScannerModel
+    Manufacturer: Manufacturer
+    Acquisition Date: AcquisitionDate
+    Site: Site
 exclude:
   - glob: amos22/__MACOSX/*
     reason: macOS AppleDouble sidecars, not NIfTI volumes.
