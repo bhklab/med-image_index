@@ -1,0 +1,96 @@
+name: KiTS 2023
+category: human
+citation: 10.48550/arXiv.2307.01984
+homepage: https://kits-challenge.org/kits23/
+description: >-
+  The 2023 Kidney and Kidney Tumor Segmentation Challenge (KiTS23) releases
+  489 contrast-enhanced preoperative CT scans, in corticomedullary or
+  nephrogenic phase, from patients treated for suspected renal malignancy
+  between 2010 and 2022. Each training case is segmented for kidney, tumor,
+  and cyst.
+source:
+  source: composite
+  file_type: nifti
+  sources:
+    - source: huggingface
+      file_type: nifti
+      repo_id: neheller/KiTS-Challenge-Imaging
+      revision: 65f1f295873a326230153c7e1de0c7dba10f0b29
+    - source: http
+      file_type: nifti
+      url: https://raw.githubusercontent.com/neheller/kits23/c1088353084c17b8882a11db71429e7c022b7785/dataset/kits23.json
+licence:
+  spdx: CC-BY-NC-SA-4.0
+  evidence_url: https://huggingface.co/datasets/neheller/KiTS-Challenge-Imaging
+  checked_on: 2026-12-08
+  note: >-
+    The KiTS23 homepage (https://kits-challenge.org/kits23/) states: "The
+    image and segmentation data are available under a CC BY-NC-SA 4.0
+    license. This license specifies noncommercial use (i.e., don't rebrand
+    and sell our data), but we do not consider using the data to compete in
+    this challenge to be a commercial use. We therefore allow (and encourage)
+    teams from the industry to participate." The official repository
+    (https://github.com/neheller/kits23) adds: "If you would like to use this
+    data for commercial purposes, please contact Nicholas Heller at
+    helle246@umn.edu. Please note, we do not consider training a model for
+    the sole purpose of participation in this competition to be commercial
+    use. Therefore, industrial teams are strongly encouraged to participate.
+    If you are an academic researcher interested in using this dataset in
+    your work, you needn't ask for permission."
+patterns:
+  scan: images/case_{CaseID}.nii.gz
+  mask: segmentations/case_{CaseID}.nii.gz
+modality:
+  constant: CT
+body_part: kidney
+roi_names:
+  constant: "kidney, tumor, cyst"
+metadata:
+  file: kits23.json
+  format: json
+  sep: null
+  join:
+    index_col: CaseID
+    metadata_col: case_id
+    extract: 'case_(\d+)'
+  keep:
+    - gender
+    - age_at_nephrectomy
+    - bmi
+    - smoking_history
+    - age_when_quit_smoking
+    - pack_years
+    - chewing_tobacco_use
+    - alcohol_use
+    - radiographic_size
+    - pathologic_size
+    - malignant
+    - pathology_t_stage
+    - pathology_n_stage
+    - pathology_m_stage
+    - tumor_histologic_subtype
+    - tumor_necrosis
+    - tumor_isup_grade
+    - sarcomatoid_features
+    - rhabdoid_features
+    - positive_resection_margins
+    - aua_risk_score
+    - cytoreductive
+    - surgery_type
+    - surgical_approach
+    - surgical_procedure
+    - estimated_blood_loss
+    - ischemia_time
+    - operative_time
+    - clavien_surgical_complications
+    - hospitalization
+    - er_visit
+    - readmission
+    - vital_status
+    - vital_days_after_surgery
+exclude:
+  - glob: "interpolated/images/*"
+    reason: >-
+      Resampled copies of cases 00000-00299 already stored under images/.
+      The official KiTS23 downloader fetches images/ only, and this folder
+      has no segmentations.
