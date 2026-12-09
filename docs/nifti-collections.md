@@ -12,6 +12,8 @@ Each collection is one file, `collections/<Name>/collection.yaml`. `<Name>` is t
 
 `metadata` is one table or a list of tables joined in order. `duplicates: drop` removes every row whose join key is duplicated and the review lists those keys and how many scans lost metadata; the default `error` fails the build. JSON tables may set `records` to a dotted path of the list of records. Nested objects become dotted column names.
 
+`{_}` in a pattern matches one path segment, or part of one, and may be repeated. It does not become a column and it is not part of `SampleID`. A file that matches both the scan pattern and the mask pattern is indexed as a mask, and the review counts and lists those files.
+
 ## Build
 
 ```bash

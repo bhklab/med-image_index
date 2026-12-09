@@ -122,6 +122,7 @@ licence:
   checked_on: 2026-12-07
   note: null
 patterns:                       # {Placeholder} = one path segment; {Placeholder:d} = digits
+                                # {_} = one segment (or part of one) that is not a column
   scan: amos22/amos22/images{Split}/amos_{ImageID:d}.nii.gz
   mask: amos22/amos22/labels{Split}/amos_{ImageID:d}.nii.gz   # or omit if no masks
 modality:                       # scans only; masks are always SEG
@@ -206,7 +207,15 @@ metadata:
     keep: [site]
 ```
 
-- `SampleID` comes from the placeholders shared by the scan and mask patterns, so name them identically in both.
+- `{_}` matches one path segment, or part of one, the same way `{Name}` does. It may be repeated. It is not a column and it is not part of `SampleID`, so a directory or archive stem that is only there to make the path match does not need a helper placeholder.
+
+```yaml
+patterns:
+  scan: "{_}/images/{ImageID}.nii.gz"
+  mask: "{_}/labels/{ImageID}.nii.gz"
+```
+
+- `SampleID` comes from the placeholders shared by the scan and mask patterns, so name them identically in both. A file that matches both patterns is indexed as a mask, and the review lists those files.
 
 Modalities must be one of `imgindex.model.SUPPORTED_MODALITIES` (CT, MR, PT, US, CR, DX, MG, NM, ...).
 

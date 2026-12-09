@@ -706,6 +706,108 @@ metadata:
     assert list(index.columns[-2:]) == ["PatientAge", "site"]
 
 
+def test_wildcard_is_not_a_column_and_overlap_is_listed(tmp_path: Path) -> None:
+    members = [
+        "ImageArchive/images/s1/ct.nii.gz",
+        "MaskArchive/labels/s1/liver.nii.gz",
+        "shared/both.nii.gz",
+    ]
+    cfg = _config(
+        tmp_path,
+        f"""
+name: Wild
+category: human
+source:
+  source: zenodo
+  file_type: nifti
+  record_id: "1"
+{LICENCE}
+patterns:
+  scan: "{{_}}/images/{{ImageID}}/ct.nii.gz"
+  mask: "{{_}}/labels/{{ImageID}}/{{_}}.nii.gz"
+modality:
+  constant: CT
+roi_names:
+  constant: liver
+""",
+    )
+    result = build_index(cfg, _listing(members), tmp_path / "build")
+    assert set(result.index["SampleID"]) == {"s1"}
+    assert not any(column.startswith("_w") for column in result.index.columns)
+    assert "_" not in result.index.columns
+    assert result.pattern_overlaps == []
+
+    overlap_cfg = _config(
+        tmp_path,
+        f"""
+name: Overlap
+category: human
+source:
+  source: zenodo
+  file_type: nifti
+  record_id: "1"
+{LICENCE}
+patterns:
+  scan: "shared/{{ImageID}}.nii.gz"
+  mask: "shared/{{ImageID}}.nii.gz"
+modality:
+  constant: CT
+roi_names:
+  constant: liver
+""",
+    )
+    overlap = build_index(overlap_cfg, _listing(members), tmp_path / "overlap")
+    assert list(overlap.index["file_type"]) == ["mask"]
+    assert overlap.pattern_overlaps == ["shared/both.nii.gz"]
+
+    from imgindex.nifti.report import render_report
+
+    text = render_report(
+        overlap_cfg,
+        _listing(members),
+        overlap,
+        published_dir=None,
+        spotcheck=None,
+    )
+    assert "Files matched by both scan and mask patterns: 1" in text
+    assert "shared/both.nii.gz" in text
+
+
+def test_wildcard_matches_part_of_a_segment(tmp_path: Path) -> None:
+    members = ["img_extra_s1.nii.gz", "img_other_tail_s2.nii.gz"]
+    cfg = _config(
+        tmp_path,
+        f"""
+name: Partial
+category: human
+source:
+  source: zenodo
+  file_type: nifti
+  record_id: "1"
+{LICENCE}
+patterns:
+  scan: "img_{{_}}_{{ImageID}}.nii.gz"
+modality:
+  constant: CT
+roi_names:
+  constant: liver
+""",
+    )
+    index = build_index(cfg, _listing(members), tmp_path / "build").index
+    assert set(index["SampleID"]) == {"s1", "s2"}
+    assert list(index.columns) == [
+        "SampleID",
+        "Modality",
+        "file_type",
+        "filepath",
+        "BodyPartExamined",
+        "ROINames",
+        "Category",
+        "Licence",
+        "ImageID",
+    ]
+
+
 def test_missing_licence_gives_null_licence_column(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -89,6 +89,7 @@ class BuildResult:
     duplicates: pd.DataFrame
     metadata_unmatched: list[str]
     metadata_notes: list[MetadataJoinNote] = field(default_factory=list)
+    pattern_overlaps: list[str] = field(default_factory=list)
 
 
 def build_index(
@@ -103,7 +104,13 @@ def build_index(
     non_nifti = len(kept) - len(nifti_members)
 
     parsed = _parse(cfg, nifti_members, root)
+    overlaps = _pattern_overlaps(cfg, nifti_members)
     index = parsed.index.copy()
+    wildcard_columns = [
+        column for column in index.columns if _is_wildcard_column(column)
+    ]
+    if wildcard_columns:
+        index = index.drop(columns=wildcard_columns)
     unmatched = list(parsed.unmatched_files)
     placeholder_cols = [
         column for column in index.columns if column not in _HELPER_COLUMNS
@@ -133,6 +140,7 @@ def build_index(
         duplicates=duplicates,
         metadata_unmatched=metadata_unmatched,
         metadata_notes=metadata_notes,
+        pattern_overlaps=overlaps,
     )
 
 
@@ -158,11 +166,15 @@ def _is_nifti(member: str) -> bool:
 def _parse(cfg: CollectionConfig, nifti_members: list[str], build_dir: Path) -> Any:
     if not nifti_members:
         raise BuildError("patterns: no NIfTI members left to match")
+    scan_pattern, _scan_wild = _expand_wildcards(cfg.patterns.scan, "_wscan")
+    mask_pattern = None
+    if cfg.patterns.mask is not None:
+        mask_pattern, _mask_wild = _expand_wildcards(cfg.patterns.mask, "_wmask")
     try:
         return parse_nifti_dir(
             nifti_dir=Path(cfg.name),
-            scan_name_pattern=cfg.patterns.scan,
-            mask_name_pattern=cfg.patterns.mask,
+            scan_name_pattern=scan_pattern,
+            mask_name_pattern=mask_pattern,
             output_dir=build_dir,
             dataset_name="crawl",
             force=True,
@@ -172,6 +184,58 @@ def _parse(cfg: CollectionConfig, nifti_members: list[str], build_dir: Path) -> 
         )
     except (FileNotFoundError, ValueError) as exc:
         raise BuildError(str(exc)) from exc
+
+
+# `{_}` is a placeholder the parser would otherwise turn into a column.
+# Scan and mask get different prefixes so a wildcard is never a shared key,
+# and therefore never part of SampleID.
+_WILDCARD_TOKEN = re.compile(r"\{_\}")
+_WILDCARD_COLUMN = re.compile(r"_w(?:scan|mask)\d+")
+
+
+def _expand_wildcards(pattern: str, prefix: str) -> tuple[str, list[str]]:
+    names: list[str] = []
+
+    def replace(match: re.Match[str]) -> str:
+        name = f"{prefix}{len(names)}"
+        names.append(name)
+        return "{" + name + "}"
+
+    return _WILDCARD_TOKEN.sub(replace, pattern), names
+
+
+def _is_wildcard_column(column: str) -> bool:
+    return _WILDCARD_COLUMN.fullmatch(column) is not None
+
+
+def _pattern_overlaps(cfg: CollectionConfig, nifti_members: list[str]) -> list[str]:
+    """Files the parser keeps as masks because both patterns matched."""
+    if cfg.patterns.mask is None:
+        return []
+    scan_regex = _template_regex(cfg.patterns.scan)
+    mask_regex = _template_regex(cfg.patterns.mask)
+    return sorted(
+        member
+        for member in nifti_members
+        if scan_regex.fullmatch(member) and mask_regex.fullmatch(member)
+    )
+
+
+def _template_regex(pattern: str) -> re.Pattern[str]:
+    """Same `{Name}` / `{Name:d}` rules as the NIfTI parser, with `{_}` too."""
+    expanded, _names = _expand_wildcards(pattern, "_w")
+    parts = re.compile(r"\{(\w+)(?::(\w+))?\}").split(expanded)
+    regex_parts: list[str] = []
+    keys: list[str] = []
+    for index, part in enumerate(parts):
+        if index % 3 == 0:
+            regex_parts.append(re.escape(part))
+        elif index % 3 == 1:
+            keys.append(part)
+        else:
+            capture = r"\d+" if part == "d" else "[^/]+"
+            regex_parts.append(f"(?P<{keys[-1]}>{capture})")
+    return re.compile("^" + "".join(regex_parts) + "$")
 
 
 def _find_duplicates(

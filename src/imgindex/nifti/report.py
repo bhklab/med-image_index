@@ -208,6 +208,13 @@ def _matching_section(
     lines.extend(
         _labeled_examples("Unmatched NIfTI members", unmatched, limit=_UNMATCHED_LIMIT)
     )
+    lines.extend(
+        _labeled_examples(
+            "Files matched by both scan and mask patterns",
+            sorted(result.pattern_overlaps),
+            limit=_UNMATCHED_LIMIT,
+        )
+    )
     lines.append(f"Non-NIfTI members ignored: {result.non_nifti}")
     lines.append("")
     lines.append(f"Excluded: {len(result.excluded)}")
