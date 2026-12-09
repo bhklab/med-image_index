@@ -71,14 +71,25 @@ modality:
     Task08_HepaticVessel: CT
     Task09_Spleen: CT
     Task10_Colon: CT
-# Tasks cover different anatomies, and one BodyPartExamined value would be
-# wrong on every row that is not that anatomy. The task folder is kept.
-body_part: null
-roi_names:
-  # Each mask is one multi-class volume. Label names differ by task and live
-  # in that task's dataset.json. One labels file would be applied to every
-  # mask, so the task folder stands in for which label set the mask holds.
+# Each task is one anatomy. Hippocampus is part of the brain, and the hepatic
+# vessel task is liver anatomy, so both use that region.
+body_part:
   placeholder: Task
+  values:
+    Task01_BrainTumour: BRAIN
+    Task02_Heart: HEART
+    Task03_Liver: LIVER
+    Task04_Hippocampus: BRAIN
+    Task05_Prostate: PROSTATE
+    Task06_Lung: LUNG
+    Task07_Pancreas: PANCREAS
+    Task08_HepaticVessel: LIVER
+    Task09_Spleen: SPLEEN
+    Task10_Colon: COLON
+roi_names:
+  labels_file: "{Task}/dataset.json"
+  key: labels
+  exclude: [background]
 exclude:
   - glob: "images*/*"
     reason: >-

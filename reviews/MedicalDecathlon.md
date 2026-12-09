@@ -1,6 +1,6 @@
 # Review: MedicalDecathlon
 
-Listed 2026-12-08T23:15:34.969251+00:00; members_sha256 fb57fc0d2817; 12253 members.
+Listed 2026-12-09T07:19:43.514387+00:00; members_sha256 fb57fc0d2817; 12253 members.
 
 ## Source and licence
 
@@ -34,27 +34,34 @@ Listed 2026-12-08T23:15:34.969251+00:00; members_sha256 fb57fc0d2817; 12253 memb
 Samples: 2628
 Scans: 2628
 Masks: 1741
-Distinct ROI names: 10
+Distinct ROI names: 15
 
 <details>
 <summary>ROI names</summary>
 
-- Task01_BrainTumour
-- Task02_Heart
-- Task03_Liver
-- Task04_Hippocampus
-- Task05_Prostate
-- Task06_Lung
-- Task07_Pancreas
-- Task08_HepaticVessel
-- Task09_Spleen
-- Task10_Colon
+- Anterior
+- PZ
+- Posterior
+- TZ
+- Tumour
+- Vessel
+- cancer
+- colon cancer primaries
+- edema
+- enhancing tumour
+- left atrium
+- liver
+- non-enhancing tumor
+- pancreas
+- spleen
 
 </details>
 
 ## Matching
 
 Unmatched NIfTI members: 0
+
+Files matched by both scan and mask patterns: 0
 
 Non-NIfTI members ignored: 84
 
@@ -111,8 +118,8 @@ No published collection named MedicalDecathlon.
 | Member | Kind | Result |
 | --- | --- | --- |
 | Task01_BrainTumour/imagesTr/BRATS_166.nii.gz | scan | ok 240×240×155×4 × 1×1×1×1 |
-| Task07_Pancreas/imagesTr/pancreas_104.nii.gz | scan | FSTimeoutError |
-| Task07_Pancreas/imagesTr/pancreas_321.nii.gz | scan | FSTimeoutError |
-| Task03_Liver/labelsTr/liver_121.nii.gz | mask | FSTimeoutError |
-| Task07_Pancreas/labelsTr/pancreas_012.nii.gz | mask | FSTimeoutError |
-| Task07_Pancreas/labelsTr/pancreas_098.nii.gz | mask | FSTimeoutError |
+| Task07_Pancreas/imagesTr/pancreas_104.nii.gz | scan | ok 512×512×100 × 0.898438×0.898438×2.5 |
+| Task07_Pancreas/imagesTr/pancreas_321.nii.gz | scan | ok 512×512×117 × 0.894531×0.894531×2.5 |
+| Task03_Liver/labelsTr/liver_121.nii.gz | mask | ok 512×512×463 × 0.794922×0.794922×1.5 |
+| Task07_Pancreas/labelsTr/pancreas_012.nii.gz | mask | ok 512×512×97 × 0.787109×0.787109×2.5 |
+| Task07_Pancreas/labelsTr/pancreas_098.nii.gz | mask | ok 512×512×147 × 0.927734×0.927734×2.5 |
