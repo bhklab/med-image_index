@@ -48,7 +48,7 @@ patterns:
   mask: "{Annotation}_labels/{StudyID}.nii.gz"
 modality:
   constant: CT
-body_part: upper abdomen
+body_part: ABDOMEN
 roi_names:
   constant: "PDAC lesion, veins, arteries, pancreas parenchyma, pancreatic duct, common bile duct"
 metadata:
