@@ -75,7 +75,7 @@ patterns:
   mask: Totalsegmentator_dataset_v300/{{ImageID}}/segmentations/{{ROIName}}.nii.gz
 modality:
   constant: CT
-body_part: whole body
+body_part: WHOLEBODY
 roi_names:
   placeholder: ROIName
 metadata:
@@ -131,7 +131,7 @@ metadata:
     assert set(masks["SampleID"]) == {"s0001", "s0002"}
     assert scans["ROINames"].isna().all()
     assert set(masks["ROINames"]) == set(rois)
-    assert set(index["BodyPartExamined"]) == {"whole body"}
+    assert set(index["BodyPartExamined"]) == {"WHOLEBODY"}
     ages = {
         sample: int(age)
         for sample, age in scans[["SampleID", "age"]].itertuples(index=False)
@@ -421,6 +421,391 @@ def test_unvouched_patient_id_column_is_rejected(
 
     with pytest.raises(BuildError, match="patient_id"):
         build_index(cfg, _listing(PATIENT_MEMBERS), tmp_path / "build")
+
+
+def test_body_part_from_placeholder_and_column(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    members = [
+        "Task01_Brain/imagesTr/a.nii.gz",
+        "Task03_Liver/imagesTr/b.nii.gz",
+    ]
+    cfg = _config(
+        tmp_path,
+        f"""
+name: Regions
+category: human
+source:
+  source: zenodo
+  file_type: nifti
+  record_id: "1"
+{LICENCE}
+patterns:
+  scan: "{{Task}}/imagesTr/{{CaseID}}.nii.gz"
+modality:
+  constant: MR
+body_part:
+  placeholder: Task
+  values:
+    "Task01.*": BRAIN
+    "Task03.*": LIVER
+roi_names:
+  constant: lesion
+""",
+    )
+    index = build_index(cfg, _listing(members), tmp_path / "build").index
+    by_case = dict(zip(index["CaseID"], index["BodyPartExamined"], strict=True))
+    assert by_case == {"a": "BRAIN", "b": "LIVER"}
+
+    column_cfg = _config(
+        tmp_path,
+        f"""
+name: Regions
+category: human
+source:
+  source: zenodo
+  file_type: nifti
+  record_id: "1"
+{LICENCE}
+patterns:
+  scan: "{{Task}}/imagesTr/{{CaseID}}.nii.gz"
+modality:
+  constant: MR
+body_part:
+  column: Organ
+  values:
+    "liver": LIVER
+    "brain": BRAIN
+roi_names:
+  constant: lesion
+metadata:
+  file: meta.csv
+  format: csv
+  join:
+    index_col: CaseID
+    metadata_col: case_id
+  keep: [organ]
+  rename:
+    organ: Organ
+""",
+    )
+    monkeypatch.setattr(
+        "imgindex.nifti.build.fetch_member",
+        _files({"meta.csv": "case_id,organ\na,brain\nb,liver\n"}),
+    )
+    index = build_index(column_cfg, _listing(members), tmp_path / "build-col").index
+    by_case = dict(zip(index["CaseID"], index["BodyPartExamined"], strict=True))
+    assert by_case == {"a": "BRAIN", "b": "LIVER"}
+
+
+def test_body_part_unmatched_lists_the_values(tmp_path: Path) -> None:
+    cfg = _config(
+        tmp_path,
+        f"""
+name: Regions
+category: human
+source:
+  source: zenodo
+  file_type: nifti
+  record_id: "1"
+{LICENCE}
+patterns:
+  scan: "{{Task}}.nii.gz"
+modality:
+  constant: CT
+body_part:
+  placeholder: Task
+  values:
+    "Task01.*": BRAIN
+roi_names:
+  constant: lesion
+""",
+    )
+    with pytest.raises(BuildError, match="Task99") as caught:
+        build_index(cfg, _listing(["Task99.nii.gz"]), tmp_path / "build")
+    assert "BRAIN" in str(caught.value)
+    assert "Task01.*" in str(caught.value)
+
+
+def test_labels_file_per_group_and_both_map_shapes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    members = [
+        "Task01_Brain/imagesTr/BRATS_001.nii.gz",
+        "Task01_Brain/labelsTr/BRATS_001.nii.gz",
+        "Task01_Brain/imagesTr/BRATS_002.nii.gz",
+        "Task01_Brain/labelsTr/BRATS_002.nii.gz",
+        "Task03_Liver/imagesTr/liver_01.nii.gz",
+        "Task03_Liver/labelsTr/liver_01.nii.gz",
+    ]
+    cfg = _config(
+        tmp_path,
+        f"""
+name: Decathlon
+category: human
+source:
+  source: zenodo
+  file_type: nifti
+  record_id: "1"
+{LICENCE}
+patterns:
+  scan: "{{Task}}/images{{Split}}/{{CaseID}}.nii.gz"
+  mask: "{{Task}}/labels{{Split}}/{{CaseID}}.nii.gz"
+modality:
+  constant: MR
+body_part: null
+roi_names:
+  labels_file: "{{Task}}/dataset.json"
+  key: labels
+  exclude: [background]
+""",
+    )
+    fetched: list[str] = []
+
+    def fetch(cfg, member_id: str, dest_dir: Path) -> Path:
+        fetched.append(member_id)
+        return _files(
+            {
+                # id -> name, inserted out of id order (Medical Decathlon).
+                "Task01_Brain/dataset.json": (
+                    '{"labels": {"2": "edema", "0": "background", "1": "necrotic"}}'
+                ),
+                # name -> id (MSWAL).
+                "Task03_Liver/dataset.json": (
+                    '{"labels": {"liver": 1, "background": 0, "tumour": 2}}'
+                ),
+            }
+        )(cfg, member_id, dest_dir)
+
+    monkeypatch.setattr("imgindex.nifti.build.fetch_member", fetch)
+    index = build_index(cfg, _listing(members), tmp_path / "build").index
+    masks = index[index["file_type"] == "mask"]
+    by_task = {task: set(group["ROINames"]) for task, group in masks.groupby("Task")}
+    assert by_task == {
+        "Task01_Brain": {"necrotic, edema"},
+        "Task03_Liver": {"liver, tumour"},
+    }
+    assert fetched == [
+        "Task01_Brain/dataset.json",
+        "Task03_Liver/dataset.json",
+    ]
+
+
+def test_duplicate_metadata_keys_can_be_dropped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    members = [
+        "amos22/imagesTr/amos_0500.nii.gz",
+        "amos22/imagesTr/amos_0501.nii.gz",
+    ]
+    cfg = _config(
+        tmp_path,
+        f"""
+name: AMOS
+category: human
+source:
+  source: zenodo
+  file_type: nifti
+  record_id: "1"
+{LICENCE}
+patterns:
+  scan: amos22/imagesTr/amos_{{ImageID:d}}.nii.gz
+modality:
+  constant: CT
+body_part: ABDOMEN
+roi_names:
+  constant: liver
+metadata:
+  file: labeled_data_meta.csv
+  format: csv
+  duplicates: drop
+  join:
+    index_col: ImageID
+    metadata_col: amos_id
+  keep: [sex]
+""",
+    )
+    monkeypatch.setattr(
+        "imgindex.nifti.build.fetch_member",
+        _files({"labeled_data_meta.csv": ("amos_id,sex\n500,M\n500,F\n501,F\n")}),
+    )
+    result = build_index(cfg, _listing(members), tmp_path / "build")
+    by_id = dict(zip(result.index["ImageID"], result.index["sex"], strict=True))
+    assert by_id["501"] == "F"
+    assert pd.isna(by_id["500"])
+    note = result.metadata_notes[0]
+    assert note.dropped_keys == ["500"]
+    assert note.scans_lost == 1
+
+    from imgindex.nifti.report import render_report
+
+    text = render_report(
+        cfg, _listing(members), result, published_dir=None, spotcheck=None
+    )
+    assert "Dropped duplicate metadata keys: 1" in text
+    assert "500" in text
+    assert "Scans that lost metadata: 1" in text
+
+
+def test_nested_json_records_and_a_second_table(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    members = ["data/s1/ct.nii.gz", "data/s2/ct.nii.gz"]
+    cfg = _config(
+        tmp_path,
+        f"""
+name: Nested
+category: human
+source:
+  source: zenodo
+  file_type: nifti
+  record_id: "1"
+{LICENCE}
+patterns:
+  scan: data/{{ImageID}}/ct.nii.gz
+modality:
+  constant: CT
+roi_names:
+  constant: liver
+metadata:
+  - file: cases.json
+    format: json
+    records: dataset.cases
+    join:
+      index_col: ImageID
+      metadata_col: id
+    keep: [patient.age]
+    rename:
+      patient.age: PatientAge
+  - file: sites.csv
+    format: csv
+    join:
+      index_col: ImageID
+      metadata_col: scan
+    keep: [site]
+""",
+    )
+    monkeypatch.setattr(
+        "imgindex.nifti.build.fetch_member",
+        _files(
+            {
+                "cases.json": (
+                    '{"dataset": {"cases": ['
+                    '{"id": "s1", "patient": {"age": 40}},'
+                    '{"id": "s2", "patient": {"age": 55}}'
+                    "]}}"
+                ),
+                "sites.csv": "scan,site\ns1,east\ns2,west\n",
+            }
+        ),
+    )
+    index = build_index(cfg, _listing(members), tmp_path / "build").index
+    by_id = index.set_index("ImageID")
+    assert int(by_id.loc["s1", "PatientAge"]) == 40
+    assert by_id.loc["s2", "site"] == "west"
+    assert list(index.columns[-2:]) == ["PatientAge", "site"]
+
+
+def test_wildcard_is_not_a_column_and_overlap_is_listed(tmp_path: Path) -> None:
+    members = [
+        "ImageArchive/images/s1/ct.nii.gz",
+        "MaskArchive/labels/s1/liver.nii.gz",
+        "shared/both.nii.gz",
+    ]
+    cfg = _config(
+        tmp_path,
+        f"""
+name: Wild
+category: human
+source:
+  source: zenodo
+  file_type: nifti
+  record_id: "1"
+{LICENCE}
+patterns:
+  scan: "{{_}}/images/{{ImageID}}/ct.nii.gz"
+  mask: "{{_}}/labels/{{ImageID}}/{{_}}.nii.gz"
+modality:
+  constant: CT
+roi_names:
+  constant: liver
+""",
+    )
+    result = build_index(cfg, _listing(members), tmp_path / "build")
+    assert set(result.index["SampleID"]) == {"s1"}
+    assert not any(column.startswith("_w") for column in result.index.columns)
+    assert "_" not in result.index.columns
+    assert result.pattern_overlaps == []
+
+    overlap_cfg = _config(
+        tmp_path,
+        f"""
+name: Overlap
+category: human
+source:
+  source: zenodo
+  file_type: nifti
+  record_id: "1"
+{LICENCE}
+patterns:
+  scan: "shared/{{ImageID}}.nii.gz"
+  mask: "shared/{{ImageID}}.nii.gz"
+modality:
+  constant: CT
+roi_names:
+  constant: liver
+""",
+    )
+    overlap = build_index(overlap_cfg, _listing(members), tmp_path / "overlap")
+    assert list(overlap.index["file_type"]) == ["mask"]
+    assert overlap.pattern_overlaps == ["shared/both.nii.gz"]
+
+    from imgindex.nifti.report import render_report
+
+    text = render_report(
+        overlap_cfg,
+        _listing(members),
+        overlap,
+        published_dir=None,
+        spotcheck=None,
+    )
+    assert "Files matched by both scan and mask patterns: 1" in text
+    assert "shared/both.nii.gz" in text
+
+
+def test_wildcard_matches_part_of_a_segment(tmp_path: Path) -> None:
+    members = ["img_extra_s1.nii.gz", "img_other_tail_s2.nii.gz"]
+    cfg = _config(
+        tmp_path,
+        f"""
+name: Partial
+category: human
+source:
+  source: zenodo
+  file_type: nifti
+  record_id: "1"
+{LICENCE}
+patterns:
+  scan: "img_{{_}}_{{ImageID}}.nii.gz"
+modality:
+  constant: CT
+roi_names:
+  constant: liver
+""",
+    )
+    index = build_index(cfg, _listing(members), tmp_path / "build").index
+    assert set(index["SampleID"]) == {"s1", "s2"}
+    assert list(index.columns) == [
+        "SampleID",
+        "Modality",
+        "file_type",
+        "filepath",
+        "BodyPartExamined",
+        "ROINames",
+        "Category",
+        "Licence",
+        "ImageID",
+    ]
 
 
 def test_missing_licence_gives_null_licence_column(

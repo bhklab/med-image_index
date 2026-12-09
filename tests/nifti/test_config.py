@@ -50,7 +50,7 @@ patterns:
   mask: Totalsegmentator_dataset_v300/{{ImageID}}/segmentations/{{ROIName}}.nii.gz
 modality:
   constant: CT
-body_part: whole body
+body_part: WHOLEBODY
 roi_names:
   placeholder: ROIName
 metadata:
@@ -212,6 +212,58 @@ patient_id:
     )
     with pytest.raises(ValidationError, match="patient_id.evidence"):
         load_config(path)
+
+
+def test_body_part_must_be_a_dicom_term(tmp_path: Path) -> None:
+    path = _write(
+        tmp_path,
+        f"""
+name: Tooth
+category: human
+source:
+  source: zenodo
+  file_type: nifti
+  record_id: "1"
+{LICENCE}
+patterns:
+  scan: "{{ImageID}}.nii.gz"
+modality:
+  constant: CT
+body_part: TOOTH
+roi_names:
+  constant: lesion
+""",
+    )
+    with pytest.raises(ValidationError, match="body_part"):
+        load_config(path)
+
+
+def test_body_part_placeholder_rule_parses(tmp_path: Path) -> None:
+    path = _write(
+        tmp_path,
+        f"""
+name: Regions
+category: human
+source:
+  source: zenodo
+  file_type: nifti
+  record_id: "1"
+{LICENCE}
+patterns:
+  scan: "{{Task}}/{{ImageID}}.nii.gz"
+modality:
+  constant: MR
+body_part:
+  placeholder: Task
+  values:
+    "Task01.*": BRAIN
+    "Task03.*": LIVER
+roi_names:
+  constant: lesion
+""",
+    )
+    cfg = load_config(path)
+    assert cfg.body_part.values["Task03.*"] == "LIVER"
 
 
 def test_unknown_modality_rejected(tmp_path: Path) -> None:

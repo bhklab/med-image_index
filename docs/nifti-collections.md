@@ -6,6 +6,14 @@ A NIfTI collection is indexed from the source's remote file listing. The images 
 
 Each collection is one file, `collections/<Name>/collection.yaml`. `<Name>` is the collection's name in the index. The config reference, including source types, patterns, modality rules and metadata joins, is [`skills/index-nifti-collection/SKILL.md`](../skills/index-nifti-collection/SKILL.md).
 
+`roi_names.labels_file` may contain placeholders such as `{Task}/dataset.json`. Each mask resolves that path from its own placeholder values, and each distinct file is fetched once. The label object may map ids to names or names to ids; names are written in id order.
+
+`body_part` is a DICOM Body Part Examined defined term (PS3.16 Annex L), `null`, or a regex map on a pattern placeholder or a renamed metadata column. The first full match wins. A value that matches nothing is an error, and the message lists the map.
+
+`metadata` is one table or a list of tables joined in order. `duplicates: drop` removes every row whose join key is duplicated and the review lists those keys and how many scans lost metadata; the default `error` fails the build. JSON tables may set `records` to a dotted path of the list of records. Nested objects become dotted column names.
+
+`{_}` in a pattern matches one path segment, or part of one, and may be repeated. It does not become a column and it is not part of `SampleID`. A file that matches both the scan pattern and the mask pattern is indexed as a mask, and the review counts and lists those files.
+
 ## Build
 
 ```bash

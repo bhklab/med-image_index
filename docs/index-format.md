@@ -27,7 +27,7 @@ Every index includes:
 | --- | --- |
 | `SampleID` | string, not null |
 | `Modality` | string, not null, one of the codes below |
-| `BodyPartExamined` | string, may be null |
+| `BodyPartExamined` | string, may be null. A NIfTI build writes a DICOM Body Part Examined defined term (PS3.16 Annex L) or null |
 
 Modality codes: `CR`, `CT`, `DX`, `FUSION`, `MG`, `MR`, `NM`, `OT`, `PR`, `PT`, `REG`, `RF`, `RTDOSE`, `RTPLAN`, `RTSTRUCT`, `RWV`, `SC`, `SEG`, `SR`, `US`, `XA`.
 
