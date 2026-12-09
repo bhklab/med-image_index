@@ -4,9 +4,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import nibabel as nib
+import numpy as np
 import pandas as pd
 import pytest
 import SimpleITK as sitk
+from imgnet.collections.source import CompositeSource, HttpSource
 
 from imgindex.nifti.build import BuildResult, build_index
 from imgindex.nifti.config import load_config
@@ -92,15 +95,16 @@ def _files(mapping: dict[str, str]):
     return fetch
 
 
-def _patch_downloader(monkeypatch: pytest.MonkeyPatch, writer) -> None:
+def _patch_downloader(monkeypatch: pytest.MonkeyPatch, writer, source_cls=None) -> None:
     class FakeDownloader:
         def download(self, output_path, instance_ids=None, **kwargs) -> None:
             writer(Path(output_path), list(instance_ids or []))
 
-    monkeypatch.setattr(
-        "imgnet.collections.source.ZenodoSource.get_downloader",
-        lambda self: FakeDownloader(),
-    )
+    if source_cls is None:
+        target = "imgnet.collections.source.ZenodoSource.get_downloader"
+        monkeypatch.setattr(target, lambda self: FakeDownloader())
+        return
+    monkeypatch.setattr(source_cls, "get_downloader", lambda self: FakeDownloader())
 
 
 def test_report_renders_every_section(
@@ -358,8 +362,10 @@ roi_names:
     assert all(ok for _, _, ok, _ in first.checks)
     assert {detail for _, _, _, detail in first.checks} == {"4×4×4 × 1×1×1"}
     assert [ids for _, ids in calls] == [
-        ["s1/ct.nii.gz", "s1/seg/liver.nii.gz"],
-        ["s1/ct.nii.gz", "s1/seg/liver.nii.gz"],
+        ["s1/ct.nii.gz"],
+        ["s1/seg/liver.nii.gz"],
+        ["s1/ct.nii.gz"],
+        ["s1/seg/liver.nii.gz"],
     ]
     assert {path.name for path, _ in calls} == {"spotcheck"}
 
@@ -399,6 +405,38 @@ roi_names:
     assert kind == "scan"
     assert ok is False
     assert detail
+
+
+def test_spotcheck_accepts_a_header_nibabel_can_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cfg = _spot_cfg(tmp_path, "Skew")
+
+    def writer(output_path: Path, instance_ids: list[str]) -> None:
+        affine = np.eye(4)
+        # Real TotalSegmentator MRI case: sform is just off orthonormal.
+        affine[0, 1] = 1.6e-4
+        image = nib.Nifti1Image(np.zeros((4, 4, 4), dtype=np.uint8), affine)
+        for member in instance_ids:
+            target = output_path / member
+            target.parent.mkdir(parents=True, exist_ok=True)
+            nib.save(image, target)
+
+    _patch_downloader(monkeypatch, writer)
+    spot = run_spotcheck(cfg, _spot_result(), tmp_path / "build", n_scans=1, n_masks=0)
+    member, kind, ok, detail = spot.checks[0]
+    assert (member, kind, ok) == ("s1/ct.nii.gz", "scan", True)
+    assert detail.startswith("(nibabel) 4×4×4 × 1×1×1")
+    assert "orthonormal" in detail
+    text = render_report(
+        cfg,
+        _listing(["s1/ct.nii.gz"]),
+        _spot_result(),
+        published_dir=None,
+        spotcheck=spot,
+    )
+    assert "ok (nibabel)" in text
+    assert "SimpleITK:" in text
 
 
 def _six_members() -> tuple[list[str], list[str]]:
@@ -464,7 +502,7 @@ roi_names:
     )
 
 
-def test_spotcheck_downloads_the_sample_once(
+def test_spotcheck_downloads_each_loose_member_on_its_own(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     cfg = _spot_cfg(tmp_path, "Batch")
@@ -477,8 +515,8 @@ def test_spotcheck_downloads_the_sample_once(
     _patch_downloader(monkeypatch, writer)
     spot = run_spotcheck(cfg, _six_result(), tmp_path / "build")
     scans, masks = _six_members()
-    assert len(calls) == 1
-    assert sorted(calls[0]) == sorted(scans + masks)
+    assert [len(call) for call in calls] == [1, 1, 1, 1, 1, 1]
+    assert sorted(call[0] for call in calls) == sorted(scans + masks)
     assert [(member, kind, ok) for member, kind, ok, _ in spot.checks] == [
         *[(path, "scan", True) for path in scans],
         *[(path, "mask", True) for path in masks],
@@ -498,12 +536,138 @@ def test_spotcheck_records_a_download_error_for_every_member(
     _patch_downloader(monkeypatch, writer)
     spot = run_spotcheck(cfg, _six_result(), tmp_path / "build")
     scans, masks = _six_members()
-    assert len(calls) == 1
-    assert sorted(calls[0]) == sorted(scans + masks)
+    assert [len(call) for call in calls] == [1, 1, 1, 1, 1, 1]
+    assert sorted(call[0] for call in calls) == sorted(scans + masks)
     assert [(member, kind, ok, detail) for member, kind, ok, detail in spot.checks] == [
         *[(path, "scan", False, "RuntimeError: tarball failed") for path in scans],
         *[(path, "mask", False, "RuntimeError: tarball failed") for path in masks],
     ]
+
+
+def test_spotcheck_downloads_a_single_tar_source_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cfg = _config(
+        tmp_path,
+        f"""
+name: OneTar
+category: human
+source:
+  source: http
+  file_type: nifti
+  url: https://example.com/labels.tar.gz
+{LICENCE}
+patterns:
+  scan: "{{ImageID}}.nii.gz"
+modality:
+  constant: CT
+roi_names:
+  constant: liver
+""",
+    )
+    scans = ["a.nii.gz", "b.nii.gz"]
+    rows = [
+        {
+            "SampleID": path,
+            "Modality": "CT",
+            "file_type": "scan",
+            "filepath": path,
+            "ROINames": pd.NA,
+        }
+        for path in scans
+    ]
+    frame = pd.DataFrame(rows)
+    result = BuildResult(
+        index=frame,
+        unmatched=[],
+        non_nifti=0,
+        excluded=[],
+        duplicates=frame.iloc[0:0],
+        metadata_unmatched=[],
+    )
+    calls: list[list[str]] = []
+
+    def writer(output_path: Path, instance_ids: list[str]) -> None:
+        calls.append(instance_ids)
+        _write_volume(output_path, instance_ids, valid=True)
+
+    _patch_downloader(monkeypatch, writer, HttpSource)
+    spot = run_spotcheck(cfg, result, tmp_path / "build", n_scans=2, n_masks=0)
+    assert len(calls) == 1
+    assert sorted(calls[0]) == scans
+    assert all(ok for _, _, ok, _ in spot.checks)
+
+
+def test_spotcheck_keeps_a_tar_together_and_isolates_its_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cfg = _config(
+        tmp_path,
+        f"""
+name: Tasks
+category: human
+source:
+  source: composite
+  file_type: nifti
+  sources:
+    - source: http
+      file_type: nifti
+      url: https://example.com/Task01_BrainTumour.tar
+    - source: http
+      file_type: nifti
+      url: https://example.com/Task02_Heart.tar
+{LICENCE}
+patterns:
+  scan: "{{Task}}/imagesTr/{{CaseID}}.nii.gz"
+modality:
+  constant: MR
+roi_names:
+  constant: liver
+""",
+    )
+    brain = [
+        "Task01_BrainTumour/imagesTr/a.nii.gz",
+        "Task01_BrainTumour/imagesTr/b.nii.gz",
+    ]
+    heart = "Task02_Heart/imagesTr/c.nii.gz"
+    rows = []
+    for path in [*brain, heart]:
+        rows.append(
+            {
+                "SampleID": path,
+                "Modality": "MR",
+                "file_type": "scan",
+                "filepath": path,
+                "ROINames": pd.NA,
+            }
+        )
+    frame = pd.DataFrame(rows)
+    result = BuildResult(
+        index=frame,
+        unmatched=[],
+        non_nifti=0,
+        excluded=[],
+        duplicates=frame.iloc[0:0],
+        metadata_unmatched=[],
+    )
+    calls: list[list[str]] = []
+
+    def writer(output_path: Path, instance_ids: list[str]) -> None:
+        calls.append(instance_ids)
+        if any(member.startswith("Task01_BrainTumour/") for member in instance_ids):
+            raise TimeoutError("streaming Task01 timed out")
+        _write_volume(output_path, instance_ids, valid=True)
+
+    _patch_downloader(monkeypatch, writer, CompositeSource)
+    spot = run_spotcheck(cfg, result, tmp_path / "build", n_scans=3, n_masks=0)
+    assert sorted(tuple(sorted(call)) for call in calls) == [
+        tuple(sorted(brain)),
+        (heart,),
+    ]
+    by_member = {member: (ok, detail) for member, _kind, ok, detail in spot.checks}
+    assert by_member[heart] == (True, "4×4×4 × 1×1×1")
+    assert by_member[brain[0]] == (False, "TimeoutError: streaming Task01 timed out")
+    assert by_member[brain[1]] == (False, "TimeoutError: streaming Task01 timed out")
 
 
 def test_spotcheck_keeps_files_written_before_a_download_error(
@@ -535,8 +699,8 @@ def test_spotcheck_reports_members_missing_after_download(
     _patch_downloader(monkeypatch, writer)
     spot = run_spotcheck(cfg, _six_result(), tmp_path / "build")
     scans, masks = _six_members()
-    assert len(calls) == 1
-    assert sorted(calls[0]) == sorted(scans + masks)
+    assert [len(call) for call in calls] == [1, 1, 1, 1, 1, 1]
+    assert sorted(call[0] for call in calls) == sorted(scans + masks)
     assert [(member, kind, ok, detail) for member, kind, ok, detail in spot.checks] == [
         *[(path, "scan", False, "not downloaded") for path in scans],
         *[(path, "mask", False, "not downloaded") for path in masks],
