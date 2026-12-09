@@ -129,7 +129,7 @@ modality:                       # scans only; masks are always SEG
   ranges:
     - {min: 0, max: 500, value: CT}
     - {min: 501, value: MR}
-body_part: ABDOMEN              # raw, as the source says it; null if not stated
+body_part: ABDOMEN              # a DICOM Body Part Examined term, or null
 roi_names:                      # what each mask contains
   labels_file: amos22/amos22/dataset.json
   key: labels
@@ -158,6 +158,20 @@ The AMOS paths and metadata column names above are illustrative; check them agai
 Other forms:
 
 - `modality: {constant: CT}` or `modality: {placeholder: Sequence, values: {"t2.*": MR, "ct": CT}}` (regex, first full match wins).
+- `body_part` is a DICOM Body Part Examined defined term (PS3.16 Annex L; the CID 4031 code meanings in the short form used for the tag), `null`, or a regex map. First full match wins. An unmatched value is an error that lists the map. `column` is a metadata column after `rename`.
+
+```yaml
+body_part:
+  placeholder: Task
+  values:
+    "Task01.*": BRAIN
+    "Task03.*": LIVER
+# or
+body_part:
+  column: Organ
+  values:
+    "liver": LIVER
+```
 - `roi_names: {placeholder: ROIName}` when each mask file is one structure (e.g. `.../segmentations/{ROIName}.nii.gz`), or `roi_names: {constant: "liver, liver tumour"}`.
 - `roi_names.labels_file` may contain `{Placeholder}` tokens, resolved per mask from that mask's placeholder values. Each distinct file is fetched once. The `labels` object may be id->name (`{"0": "background", "1": "liver"}`, Medical Decathlon) or name->id (`{"background": 0, "liver": 1}`, MSWAL). Names are written in id order. `exclude` drops names before joining.
 

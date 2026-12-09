@@ -20,7 +20,7 @@ from pydantic import (
     model_validator,
 )
 
-from imgindex.model import SUPPORTED_MODALITIES
+from imgindex.model import DICOM_BODY_PARTS, SUPPORTED_MODALITIES
 
 _COMMIT_SHA = re.compile(r"^[0-9a-fA-F]{40}$")
 _SUPPORTED = set(SUPPORTED_MODALITIES)
@@ -114,6 +114,37 @@ class ModalityRanges(StrictModel):
     ranges: list[ModalityRange] = Field(min_length=1)
 
 
+class BodyPartValues(StrictModel):
+    """Map a placeholder or a metadata column to a body part by regex.
+
+    First full match wins. Exactly one of ``placeholder`` or ``column`` is set.
+    ``column`` is a metadata column name after ``rename``.
+    """
+
+    placeholder: str | None = None
+    column: str | None = None
+    values: dict[str, str]
+
+    @field_validator("values")
+    @classmethod
+    def _defined_terms(cls, mapping: dict[str, str]) -> dict[str, str]:
+        for pattern, body_part in mapping.items():
+            _require_body_part(body_part, "body_part.values")
+            try:
+                re.compile(pattern)
+            except re.error as exc:
+                raise ValueError(
+                    f"body_part.values: invalid regex {pattern!r}: {exc}"
+                ) from exc
+        return mapping
+
+    @model_validator(mode="after")
+    def _one_source(self) -> BodyPartValues:
+        if (self.placeholder is None) == (self.column is None):
+            raise ValueError("body_part: set exactly one of placeholder or column")
+        return self
+
+
 class RoiPlaceholder(StrictModel):
     placeholder: str
 
@@ -191,6 +222,30 @@ class ExcludeRule(StrictModel):
     reason: str
 
 
+def _require_body_part(value: str, field: str) -> str:
+    if value not in DICOM_BODY_PARTS:
+        raise ValueError(
+            f"{field}: {value!r} is not a DICOM Body Part Examined defined term "
+            "(PS3.16 Annex L)"
+        )
+    return value
+
+
+def _coerce_body_part(value: Any) -> Any:
+    if isinstance(value, BodyPartValues) or value is None:
+        return value
+    if isinstance(value, str):
+        return _require_body_part(value, "body_part")
+    if not isinstance(value, dict):
+        raise TypeError(
+            "body_part: expected a DICOM term, null, or a placeholder/column mapping"
+        )
+    try:
+        return BodyPartValues.model_validate(value)
+    except ValidationError as exc:
+        raise ValueError(f"body_part: {exc}") from exc
+
+
 def _coerce_modality(value: Any) -> Any:
     if isinstance(value, (ModalityConstant, ModalityValues, ModalityRanges)):
         return value
@@ -225,6 +280,10 @@ def _coerce_roi(value: Any) -> Any:
     raise ValueError("roi_names: set one of placeholder, constant, or labels_file")
 
 
+BodyPartRule = Annotated[
+    str | None | BodyPartValues,
+    BeforeValidator(_coerce_body_part),
+]
 ModalityRule = Annotated[
     ModalityConstant | ModalityValues | ModalityRanges,
     BeforeValidator(_coerce_modality),
@@ -272,7 +331,7 @@ class CollectionConfig(StrictModel):
     licence: Licence
     patterns: Patterns
     modality: ModalityRule
-    body_part: str | None = None
+    body_part: BodyPartRule = None
     roi_names: RoiRule
     metadata: Metadata | None = None
     patient_id: PatientIdMapping | None = None

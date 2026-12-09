@@ -8,6 +8,8 @@ Each collection is one file, `collections/<Name>/collection.yaml`. `<Name>` is t
 
 `roi_names.labels_file` may contain placeholders such as `{Task}/dataset.json`. Each mask resolves that path from its own placeholder values, and each distinct file is fetched once. The label object may map ids to names or names to ids; names are written in id order.
 
+`body_part` is a DICOM Body Part Examined defined term (PS3.16 Annex L), `null`, or a regex map on a pattern placeholder or a renamed metadata column. The first full match wins. A value that matches nothing is an error, and the message lists the map.
+
 ## Build
 
 ```bash

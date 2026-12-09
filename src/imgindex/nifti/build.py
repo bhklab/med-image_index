@@ -14,6 +14,7 @@ from imgtools.nifti.crawl.parse_niftis import parse_nifti_dir
 
 from imgindex.model import validate_index
 from imgindex.nifti.config import (
+    BodyPartValues,
     CollectionConfig,
     ModalityConstant,
     ModalityRanges,
@@ -98,6 +99,7 @@ def build_index(
 
     index, placeholder_cols = _map_columns(index, cfg, root, placeholder_cols)
     index, metadata_unmatched, metadata_cols = _join_metadata(index, cfg, root)
+    index = _assign_body_part(index, cfg)
     index = _map_patient_id(index, cfg)
     index = _add_collection_columns(index, cfg)
 
@@ -194,9 +196,6 @@ def _map_columns(
 ) -> tuple[pd.DataFrame, list[str]]:
     frame = index.copy()
     frame["Modality"] = [_modality_for_row(row, cfg) for _, row in frame.iterrows()]
-    frame["BodyPartExamined"] = pd.Series(
-        [cfg.body_part] * len(frame), index=frame.index, dtype="object"
-    )
     frame, placeholder_cols = _assign_roi(frame, cfg, build_dir, placeholder_cols)
     frame["SampleID"] = _sample_ids(frame, cfg, placeholder_cols)
     drop = [
@@ -207,6 +206,41 @@ def _map_columns(
     if drop:
         frame = frame.drop(columns=drop)
     return frame, placeholder_cols
+
+
+def _assign_body_part(frame: pd.DataFrame, cfg: CollectionConfig) -> pd.DataFrame:
+    """Write BodyPartExamined after metadata rename, so a column rule can see it."""
+    rule = cfg.body_part
+    if not isinstance(rule, BodyPartValues):
+        values: list[str | None] = [rule] * len(frame)
+    else:
+        source = rule.placeholder if rule.placeholder is not None else rule.column
+        assert source is not None
+        if source not in frame.columns:
+            where = "placeholder" if rule.placeholder is not None else "column"
+            raise BuildError(
+                f"body_part.{where}: {source!r} is not a column in the index"
+            )
+        values = [_body_part_for_row(row, rule, source) for _, row in frame.iterrows()]
+    frame = frame.copy()
+    frame["BodyPartExamined"] = pd.Series(values, index=frame.index, dtype="object")
+    return frame
+
+
+def _body_part_for_row(row: pd.Series, rule: BodyPartValues, source: str) -> str:
+    raw = row[source]
+    text = "" if pd.isna(raw) else str(raw)
+    filepath = str(row["filepath"])
+    for pattern, body_part in rule.values.items():
+        if re.fullmatch(pattern, text):
+            return body_part
+    listed = ", ".join(
+        f"{pattern!r}: {body_part}" for pattern, body_part in rule.values.items()
+    )
+    raise BuildError(
+        f"body_part: no rule matched file {filepath} ({source}={text!r}); "
+        f"values: {listed}"
+    )
 
 
 def _modality_for_row(row: pd.Series, cfg: CollectionConfig) -> str:

@@ -75,7 +75,7 @@ patterns:
   mask: Totalsegmentator_dataset_v300/{{ImageID}}/segmentations/{{ROIName}}.nii.gz
 modality:
   constant: CT
-body_part: whole body
+body_part: WHOLEBODY
 roi_names:
   placeholder: ROIName
 metadata:
@@ -131,7 +131,7 @@ metadata:
     assert set(masks["SampleID"]) == {"s0001", "s0002"}
     assert scans["ROINames"].isna().all()
     assert set(masks["ROINames"]) == set(rois)
-    assert set(index["BodyPartExamined"]) == {"whole body"}
+    assert set(index["BodyPartExamined"]) == {"WHOLEBODY"}
     ages = {
         sample: int(age)
         for sample, age in scans[["SampleID", "age"]].itertuples(index=False)
@@ -421,6 +421,110 @@ def test_unvouched_patient_id_column_is_rejected(
 
     with pytest.raises(BuildError, match="patient_id"):
         build_index(cfg, _listing(PATIENT_MEMBERS), tmp_path / "build")
+
+
+def test_body_part_from_placeholder_and_column(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    members = [
+        "Task01_Brain/imagesTr/a.nii.gz",
+        "Task03_Liver/imagesTr/b.nii.gz",
+    ]
+    cfg = _config(
+        tmp_path,
+        f"""
+name: Regions
+category: human
+source:
+  source: zenodo
+  file_type: nifti
+  record_id: "1"
+{LICENCE}
+patterns:
+  scan: "{{Task}}/imagesTr/{{CaseID}}.nii.gz"
+modality:
+  constant: MR
+body_part:
+  placeholder: Task
+  values:
+    "Task01.*": BRAIN
+    "Task03.*": LIVER
+roi_names:
+  constant: lesion
+""",
+    )
+    index = build_index(cfg, _listing(members), tmp_path / "build").index
+    by_case = dict(zip(index["CaseID"], index["BodyPartExamined"], strict=True))
+    assert by_case == {"a": "BRAIN", "b": "LIVER"}
+
+    column_cfg = _config(
+        tmp_path,
+        f"""
+name: Regions
+category: human
+source:
+  source: zenodo
+  file_type: nifti
+  record_id: "1"
+{LICENCE}
+patterns:
+  scan: "{{Task}}/imagesTr/{{CaseID}}.nii.gz"
+modality:
+  constant: MR
+body_part:
+  column: Organ
+  values:
+    "liver": LIVER
+    "brain": BRAIN
+roi_names:
+  constant: lesion
+metadata:
+  file: meta.csv
+  format: csv
+  join:
+    index_col: CaseID
+    metadata_col: case_id
+  keep: [organ]
+  rename:
+    organ: Organ
+""",
+    )
+    monkeypatch.setattr(
+        "imgindex.nifti.build.fetch_member",
+        _files({"meta.csv": "case_id,organ\na,brain\nb,liver\n"}),
+    )
+    index = build_index(column_cfg, _listing(members), tmp_path / "build-col").index
+    by_case = dict(zip(index["CaseID"], index["BodyPartExamined"], strict=True))
+    assert by_case == {"a": "BRAIN", "b": "LIVER"}
+
+
+def test_body_part_unmatched_lists_the_values(tmp_path: Path) -> None:
+    cfg = _config(
+        tmp_path,
+        f"""
+name: Regions
+category: human
+source:
+  source: zenodo
+  file_type: nifti
+  record_id: "1"
+{LICENCE}
+patterns:
+  scan: "{{Task}}.nii.gz"
+modality:
+  constant: CT
+body_part:
+  placeholder: Task
+  values:
+    "Task01.*": BRAIN
+roi_names:
+  constant: lesion
+""",
+    )
+    with pytest.raises(BuildError, match="Task99") as caught:
+        build_index(cfg, _listing(["Task99.nii.gz"]), tmp_path / "build")
+    assert "BRAIN" in str(caught.value)
+    assert "Task01.*" in str(caught.value)
 
 
 def test_labels_file_per_group_and_both_map_shapes(

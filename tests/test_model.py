@@ -5,7 +5,7 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
-from imgindex.model import validate_index
+from imgindex.model import DICOM_BODY_PARTS, validate_index
 
 
 def _nifti_frame() -> pd.DataFrame:
@@ -18,6 +18,13 @@ def _nifti_frame() -> pd.DataFrame:
             "ROINames": ["liver"],
         }
     )
+
+
+def test_body_part_terms_include_annex_l_and_not_tooth() -> None:
+    assert "BRAIN" in DICOM_BODY_PARTS
+    assert "WHOLEBODY" in DICOM_BODY_PARTS
+    assert "CHESTABDPELVIS" in DICOM_BODY_PARTS
+    assert "TOOTH" not in DICOM_BODY_PARTS
 
 
 def test_valid_nifti_frame_passes() -> None:
