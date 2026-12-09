@@ -34,7 +34,7 @@ modality:
   ranges:
     - {min: 1, max: 500, value: CT}
     - {min: 501, value: MR}
-body_part: abdomen
+body_part: ABDOMEN
 roi_names:
   labels_file: amos22/dataset.json
   key: labels
