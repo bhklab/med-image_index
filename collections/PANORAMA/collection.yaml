@@ -1,0 +1,79 @@
+name: PANORAMA
+category: human
+citation: 10.5281/zenodo.10599559
+homepage: https://panorama.grand-challenge.org/
+description: >-
+  Public training and development set of the PANORAMA challenge for pancreatic
+  ductal adenocarcinoma detection. It contains 2238 anonymized portal-venous
+  upper-abdominal contrast-enhanced CT scans, including cases from Radboud
+  University Medical Center and University Medical Center Groningen, 194 cases
+  from the Medical Segmentation Decathlon pancreas dataset, and 80 cases from
+  the National Institutes of Health. Multi-label segmentations cover the PDAC
+  lesion, veins, arteries, pancreas parenchyma, pancreatic duct, and common
+  bile duct.
+source:
+  source: composite
+  file_type: nifti
+  sources:
+    - source: zenodo
+      file_type: nifti
+      record_id: "13715870"
+    - source: zenodo
+      file_type: nifti
+      record_id: "13742336"
+    - source: zenodo
+      file_type: nifti
+      record_id: "11034011"
+    - source: zenodo
+      file_type: nifti
+      record_id: "10999754"
+    - source: github
+      file_type: nifti
+      repo_id: DIAGNijmegen/panorama_labels
+licence:
+  spdx: CC-BY-NC-4.0
+  evidence_url: https://panorama.grand-challenge.org/datasets-imaging-labels/
+  checked_on: 2026-12-08
+  note: >-
+    The challenge page states that the public training and development dataset
+    is "made available under a non-commercial CC BY-NC 4.0 license." Each
+    Zenodo record's license id is cc-by-nc-4.0, and the LICENSE file is the
+    Creative Commons Attribution-NonCommercial 4.0 International Public
+    License: reproduce and Share the Licensed Material, and produce, reproduce,
+    and Share Adapted Material, for NonCommercial purposes only, with
+    attribution. No separate data-use agreement was found on the challenge
+    page, the Zenodo records, or the labels repository.
+patterns:
+  scan: batch_{Batch:d}/{StudyID}_{SeriesID:d}.nii.gz
+  mask: "{Annotation}_labels/{StudyID}.nii.gz"
+modality:
+  constant: CT
+body_part: upper abdomen
+roi_names:
+  constant: "PDAC lesion, veins, arteries, pancreas parenchyma, pancreatic duct, common bile duct"
+metadata:
+  file: clinical_information.xlsx
+  format: xlsx
+  sep: null
+  join:
+    index_col: StudyID
+    metadata_col: PANORAMA_study_id
+    extract: null
+  keep:
+    - PANORAMA_patient_id
+    - anonymized_study_date
+    - patient_age
+    - patient_sex
+    - scanner
+    - label
+    - level
+  rename:
+    PANORAMA_patient_id: PatientID
+patient_id:
+  column: PatientID
+  evidence: >-
+    clinical_information.xlsx names this column PANORAMA_patient_id and a
+    separate column PANORAMA_study_id. The table has 2238 studies and 2224
+    distinct patient ids; 11 patients have more than one study (for example
+    100047 has studies 00001 through 00005, with age increasing across later
+    dates). The filename stem matches PANORAMA_study_id, not the patient id.
