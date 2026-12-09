@@ -1,0 +1,49 @@
+name: LLD-MMRI
+category: human
+citation: 10.1016/j.neunet.2025.107228
+homepage: https://huggingface.co/datasets/wanglab/LLD-MMRI-MedSAM2
+description: >-
+  LLD-MMRI contains liver lesions from 498 unique patients, including
+  hepatocellular carcinoma, intrahepatic cholangiocarcinoma, liver metastases,
+  hepatic cysts, hepatic hemangioma, focal nodular hyperplasia, and hepatic
+  abscess. Each lesion has eight MRI scans (non-contrast, arterial, venous,
+  delay, T2-weighted, diffusion-weighted, T1 in-phase, and T1 out-of-phase),
+  3984 cases in total. All 3984 lesions were annotated with MedSAM2 in a
+  human-in-the-loop pipeline (arXiv:2504.63609).
+source:
+  source: huggingface
+  file_type: nifti
+  repo_id: wanglab/LLD-MMRI-MedSAM2
+  revision: b7e8da56b267587689d8440e8298205f3fc4914e
+licence:
+  spdx: CC-BY-NC-4.0
+  evidence_url: https://github.com/LMMMEng/LLD-MMRI-Dataset
+  checked_on: 2026-12-08
+  note: >-
+    The Hugging Face dataset card does not state a licence. The LLD-MMRI
+    dataset README linked from that card says "The LLD-MMRI dataset is
+    licensed under CC BY-NC 4.0." The same README's Agreement states: "The
+    LLD-MMRI dataset is provided solely for noncommercial research purposes.
+    You agree not to reproduce, duplicate, copy, sell, trade, resell, or
+    exploit any portion of the images or derived data, including annotations
+    and cropped image parts, for commercial purposes. You agree not to further
+    copy, publish, or distribute any part of the LLD-MMRI dataset, except for
+    internal use at a single site within the same organization, where making
+    copies is permitted. Our group reserves the right to terminate your access
+    to the LLD-MMRI dataset at any time."
+patterns:
+  scan: images/{PatientID}_{LesionCategory:d}_{Sequence}_0000.nii.gz
+  mask: labels/{PatientID}_{LesionCategory:d}_{Sequence}.nii.gz
+modality:
+  constant: MR
+body_part: liver
+roi_names:
+  constant: liver lesion
+patient_id:
+  column: PatientID
+  evidence: >-
+    The dataset card reports 498 unique patients. The filename prefix before
+    the category code is the Annotation_info key in LLD_MMRI_Annotation.json
+    (MR plus an id, with a hyphen for 16 ids such as MR-398189). That prefix
+    has 498 distinct values, and each value is shared by the eight phase scans
+    of one patient rather than identifying a single scan.
