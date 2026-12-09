@@ -37,7 +37,7 @@ patterns:
   mask: "PanTSMini_Label/{ImageID}/segmentations/{ROIName}.nii.gz"
 modality:
   constant: CT
-body_part: abdomen
+body_part: ABDOMEN
 roi_names:
   placeholder: ROIName
 metadata:
