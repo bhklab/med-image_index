@@ -10,6 +10,8 @@ Each collection is one file, `collections/<Name>/collection.yaml`. `<Name>` is t
 
 `body_part` is a DICOM Body Part Examined defined term (PS3.16 Annex L), `null`, or a regex map on a pattern placeholder or a renamed metadata column. The first full match wins. A value that matches nothing is an error, and the message lists the map.
 
+`metadata` is one table or a list of tables joined in order. `duplicates: drop` removes every row whose join key is duplicated and the review lists those keys and how many scans lost metadata; the default `error` fails the build. JSON tables may set `records` to a dotted path of the list of records. Nested objects become dotted column names.
+
 ## Build
 
 ```bash

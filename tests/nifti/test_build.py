@@ -591,6 +591,121 @@ roi_names:
     ]
 
 
+def test_duplicate_metadata_keys_can_be_dropped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    members = [
+        "amos22/imagesTr/amos_0500.nii.gz",
+        "amos22/imagesTr/amos_0501.nii.gz",
+    ]
+    cfg = _config(
+        tmp_path,
+        f"""
+name: AMOS
+category: human
+source:
+  source: zenodo
+  file_type: nifti
+  record_id: "1"
+{LICENCE}
+patterns:
+  scan: amos22/imagesTr/amos_{{ImageID:d}}.nii.gz
+modality:
+  constant: CT
+body_part: ABDOMEN
+roi_names:
+  constant: liver
+metadata:
+  file: labeled_data_meta.csv
+  format: csv
+  duplicates: drop
+  join:
+    index_col: ImageID
+    metadata_col: amos_id
+  keep: [sex]
+""",
+    )
+    monkeypatch.setattr(
+        "imgindex.nifti.build.fetch_member",
+        _files({"labeled_data_meta.csv": ("amos_id,sex\n500,M\n500,F\n501,F\n")}),
+    )
+    result = build_index(cfg, _listing(members), tmp_path / "build")
+    by_id = dict(zip(result.index["ImageID"], result.index["sex"], strict=True))
+    assert by_id["501"] == "F"
+    assert pd.isna(by_id["500"])
+    note = result.metadata_notes[0]
+    assert note.dropped_keys == ["500"]
+    assert note.scans_lost == 1
+
+    from imgindex.nifti.report import render_report
+
+    text = render_report(
+        cfg, _listing(members), result, published_dir=None, spotcheck=None
+    )
+    assert "Dropped duplicate metadata keys: 1" in text
+    assert "500" in text
+    assert "Scans that lost metadata: 1" in text
+
+
+def test_nested_json_records_and_a_second_table(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    members = ["data/s1/ct.nii.gz", "data/s2/ct.nii.gz"]
+    cfg = _config(
+        tmp_path,
+        f"""
+name: Nested
+category: human
+source:
+  source: zenodo
+  file_type: nifti
+  record_id: "1"
+{LICENCE}
+patterns:
+  scan: data/{{ImageID}}/ct.nii.gz
+modality:
+  constant: CT
+roi_names:
+  constant: liver
+metadata:
+  - file: cases.json
+    format: json
+    records: dataset.cases
+    join:
+      index_col: ImageID
+      metadata_col: id
+    keep: [patient.age]
+    rename:
+      patient.age: PatientAge
+  - file: sites.csv
+    format: csv
+    join:
+      index_col: ImageID
+      metadata_col: scan
+    keep: [site]
+""",
+    )
+    monkeypatch.setattr(
+        "imgindex.nifti.build.fetch_member",
+        _files(
+            {
+                "cases.json": (
+                    '{"dataset": {"cases": ['
+                    '{"id": "s1", "patient": {"age": 40}},'
+                    '{"id": "s2", "patient": {"age": 55}}'
+                    "]}}"
+                ),
+                "sites.csv": "scan,site\ns1,east\ns2,west\n",
+            }
+        ),
+    )
+    index = build_index(cfg, _listing(members), tmp_path / "build").index
+    by_id = index.set_index("ImageID")
+    assert int(by_id.loc["s1", "PatientAge"]) == 40
+    assert by_id.loc["s2", "site"] == "west"
+    assert list(index.columns[-2:]) == ["PatientAge", "site"]
+
+
 def test_missing_licence_gives_null_licence_column(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

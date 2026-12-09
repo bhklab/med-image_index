@@ -195,6 +195,27 @@ class Metadata(StrictModel):
     join: MetadataJoin
     keep: list[str]
     rename: dict[str, str] = Field(default_factory=dict)
+    duplicates: Literal["error", "drop"] = "error"
+    records: str | None = None
+
+    @model_validator(mode="after")
+    def _records_belong_to_json(self) -> Metadata:
+        if self.records is None:
+            return self
+        if self.format != "json":
+            raise ValueError("metadata.records is only valid when format is json")
+        if not self.records.strip():
+            raise ValueError("metadata.records must be a dotted path")
+        return self
+
+
+def metadata_tables(metadata: Metadata | list[Metadata] | None) -> list[Metadata]:
+    """One table, or several tables joined in list order."""
+    if metadata is None:
+        return []
+    if isinstance(metadata, list):
+        return metadata
+    return [metadata]
 
 
 class PatientIdMapping(StrictModel):
@@ -246,6 +267,31 @@ def _coerce_body_part(value: Any) -> Any:
         raise ValueError(f"body_part: {exc}") from exc
 
 
+def _coerce_metadata(value: Any) -> Any:
+    if (
+        value is None
+        or isinstance(value, Metadata)
+        or (
+            isinstance(value, list)
+            and all(isinstance(item, Metadata) for item in value)
+        )
+    ):
+        return value
+    if isinstance(value, list):
+        if not value:
+            raise ValueError("metadata: expected at least one table")
+        try:
+            return [Metadata.model_validate(item) for item in value]
+        except ValidationError as exc:
+            raise ValueError(f"metadata: {exc}") from exc
+    if isinstance(value, dict):
+        try:
+            return Metadata.model_validate(value)
+        except ValidationError as exc:
+            raise ValueError(f"metadata: {exc}") from exc
+    raise TypeError("metadata: expected a table or a list of tables")
+
+
 def _coerce_modality(value: Any) -> Any:
     if isinstance(value, (ModalityConstant, ModalityValues, ModalityRanges)):
         return value
@@ -283,6 +329,10 @@ def _coerce_roi(value: Any) -> Any:
 BodyPartRule = Annotated[
     str | None | BodyPartValues,
     BeforeValidator(_coerce_body_part),
+]
+MetadataRule = Annotated[
+    Metadata | list[Metadata] | None,
+    BeforeValidator(_coerce_metadata),
 ]
 ModalityRule = Annotated[
     ModalityConstant | ModalityValues | ModalityRanges,
@@ -333,7 +383,7 @@ class CollectionConfig(StrictModel):
     modality: ModalityRule
     body_part: BodyPartRule = None
     roi_names: RoiRule
-    metadata: Metadata | None = None
+    metadata: MetadataRule = None
     patient_id: PatientIdMapping | None = None
     exclude: list[ExcludeRule] = Field(default_factory=list)
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from fnmatch import fnmatch
 from pathlib import Path
 from typing import Any
@@ -16,12 +16,14 @@ from imgindex.model import validate_index
 from imgindex.nifti.config import (
     BodyPartValues,
     CollectionConfig,
+    Metadata,
     ModalityConstant,
     ModalityRanges,
     ModalityValues,
     RoiConstant,
     RoiLabelsFile,
     RoiPlaceholder,
+    metadata_tables,
 )
 from imgindex.nifti.listing import Listing, fetch_member
 
@@ -64,6 +66,20 @@ class BuildError(Exception):
         self.failure_cases = failure_cases
 
 
+@dataclass(frozen=True)
+class MetadataJoinNote:
+    """One metadata table after the join.
+
+    ``dropped_keys`` is empty unless ``duplicates`` is ``drop``.
+    ``scans_lost`` counts scan rows whose join key was one of those keys.
+    """
+
+    file: str
+    unmatched: list[str]
+    dropped_keys: list[str]
+    scans_lost: int
+
+
 @dataclass
 class BuildResult:
     index: pd.DataFrame
@@ -72,6 +88,7 @@ class BuildResult:
     excluded: list[str]
     duplicates: pd.DataFrame
     metadata_unmatched: list[str]
+    metadata_notes: list[MetadataJoinNote] = field(default_factory=list)
 
 
 def build_index(
@@ -98,7 +115,9 @@ def build_index(
         raise BuildError(duplicate_message, duplicates=duplicates)
 
     index, placeholder_cols = _map_columns(index, cfg, root, placeholder_cols)
-    index, metadata_unmatched, metadata_cols = _join_metadata(index, cfg, root)
+    index, metadata_unmatched, metadata_cols, metadata_notes = _join_metadata(
+        index, cfg, root
+    )
     index = _assign_body_part(index, cfg)
     index = _map_patient_id(index, cfg)
     index = _add_collection_columns(index, cfg)
@@ -113,6 +132,7 @@ def build_index(
         excluded=excluded,
         duplicates=duplicates,
         metadata_unmatched=metadata_unmatched,
+        metadata_notes=metadata_notes,
     )
 
 
@@ -458,11 +478,30 @@ def _join_metadata(
     frame: pd.DataFrame,
     cfg: CollectionConfig,
     build_dir: Path,
-) -> tuple[pd.DataFrame, list[str], list[str]]:
-    meta_cfg = cfg.metadata
-    if meta_cfg is None:
-        return frame, [], []
+) -> tuple[pd.DataFrame, list[str], list[str], list[MetadataJoinNote]]:
+    tables = metadata_tables(cfg.metadata)
+    if not tables:
+        return frame, [], [], []
 
+    unmatched: list[str] = []
+    metadata_cols: list[str] = []
+    notes: list[MetadataJoinNote] = []
+    for meta_cfg in tables:
+        frame, note, renamed_keep = _join_one_table(frame, cfg, build_dir, meta_cfg)
+        unmatched.extend(key for key in note.unmatched if key not in unmatched)
+        metadata_cols.extend(
+            column for column in renamed_keep if column not in metadata_cols
+        )
+        notes.append(note)
+    return frame, unmatched, metadata_cols, notes
+
+
+def _join_one_table(
+    frame: pd.DataFrame,
+    cfg: CollectionConfig,
+    build_dir: Path,
+    meta_cfg: Metadata,
+) -> tuple[pd.DataFrame, MetadataJoinNote, list[str]]:
     if meta_cfg.join.index_col not in frame.columns:
         raise BuildError(
             "metadata.join.index_col: "
@@ -494,10 +533,20 @@ def _join_metadata(
     working[left_key] = working[meta_cfg.join.index_col].map(_key_text)
     table[right_key] = table[meta_cfg.join.metadata_col].map(_key_text)
 
+    duplicated = table[right_key].duplicated(keep=False) & table[right_key].notna()
+    dropped_keys = sorted({key for key in table.loc[duplicated, right_key]})
+    if dropped_keys and meta_cfg.duplicates == "error":
+        raise BuildError(
+            f"metadata.join.metadata_col: duplicate keys in {meta_cfg.file}"
+        )
+
+    # Ambiguous keys are dropped rather than reported as simply unmatched.
+    kept = table.loc[~duplicated].copy()
+    kept_original = original_keys.loc[~duplicated]
     left_keys = {key for key in working[left_key] if key is not None}
     unmatched: list[str] = []
     seen_unmatched: set[str] = set()
-    for original, extracted in zip(original_keys, table[right_key], strict=True):
+    for original, extracted in zip(kept_original, kept[right_key], strict=True):
         if extracted is not None and extracted in left_keys:
             continue
         label = extracted if extracted is not None else original
@@ -506,17 +555,16 @@ def _join_metadata(
         seen_unmatched.add(label)
         unmatched.append(label)
 
-    join_keys = table[right_key].dropna()
-    if join_keys.duplicated().any():
-        raise BuildError(
-            f"metadata.join.metadata_col: duplicate keys in {meta_cfg.file}"
-        )
+    scans_lost = 0
+    if dropped_keys:
+        is_scan = working["file_type"].astype(str) == "scan"
+        scans_lost = int(working.loc[is_scan, left_key].isin(dropped_keys).sum())
 
     carry = [right_key]
     for column in meta_cfg.keep:
         if column not in carry:
             carry.append(column)
-    subset = table[carry].rename(columns=meta_cfg.rename)
+    subset = kept[carry].rename(columns=meta_cfg.rename)
     renamed_keep = [meta_cfg.rename.get(column, column) for column in meta_cfg.keep]
     duplicate_names = [name for name in renamed_keep if renamed_keep.count(name) > 1]
     if duplicate_names:
@@ -532,7 +580,13 @@ def _join_metadata(
             "metadata: join produced overlapping columns "
             f"{overlap}. Set metadata.rename so no column ends with _x or _y."
         )
-    return merged, unmatched, renamed_keep
+    note = MetadataJoinNote(
+        file=meta_cfg.file,
+        unmatched=unmatched,
+        dropped_keys=dropped_keys,
+        scans_lost=scans_lost,
+    )
+    return merged, note, renamed_keep
 
 
 def _map_patient_id(frame: pd.DataFrame, cfg: CollectionConfig) -> pd.DataFrame:
@@ -619,23 +673,45 @@ def _read_table(path: Path, meta_cfg: Any) -> pd.DataFrame:
     if meta_cfg.format == "xlsx":
         return pd.read_excel(path)
     if meta_cfg.format == "json":
-        return _read_json_table(path, meta_cfg.file)
+        return _read_json_table(path, meta_cfg)
     raise BuildError(f"metadata.format: unsupported format {meta_cfg.format!r}")
 
 
-def _read_json_table(path: Path, member_id: str) -> pd.DataFrame:
+def _read_json_table(path: Path, meta_cfg: Metadata) -> pd.DataFrame:
+    member_id = meta_cfg.file
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         raise BuildError(f"metadata.file: {member_id} is not valid JSON") from exc
+    if meta_cfg.records:
+        payload = _lookup_records(payload, meta_cfg.records, member_id)
+        if not isinstance(payload, list):
+            raise BuildError(
+                f"metadata.records: {meta_cfg.records!r} in {member_id} is not a list"
+            )
+        return pd.json_normalize(payload)
     if isinstance(payload, list):
-        return pd.DataFrame(payload)
+        return pd.json_normalize(payload)
     if isinstance(payload, dict):
         if payload and all(isinstance(item, dict) for item in payload.values()):
-            table = pd.DataFrame.from_dict(payload, orient="index")
-            return table.reset_index(names="key")
+            table = pd.json_normalize(list(payload.values()))
+            table.insert(0, "key", list(payload.keys()))
+            return table
         return pd.DataFrame(payload)
     raise BuildError(f"metadata.file: {member_id} JSON must be a list or object")
+
+
+def _lookup_records(payload: object, dotted: str, member_id: str) -> object:
+    current = payload
+    walked: list[str] = []
+    for part in dotted.split("."):
+        walked.append(part)
+        if not isinstance(current, dict) or part not in current:
+            raise BuildError(
+                f"metadata.records: {'.'.join(walked)!r} was not found in {member_id}"
+            )
+        current = current[part]
+    return current
 
 
 def _order_columns(

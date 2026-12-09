@@ -144,6 +144,8 @@ metadata:                       # optional per-case table from the source
     extract: null               # regex with one group applied to metadata_col, e.g. '(\d+)'
   keep: [Patient's Sex, Patient's Age]
   rename: {Patient's Sex: PatientSex, Patient's Age: PatientAge}
+  duplicates: error          # error (default) | drop
+  records: null              # json only: dotted path to the list of records
 patient_id:                     # optional; omit unless the evidence holds
   column: Patient ID            # a placeholder or kept metadata column (after rename)
   evidence: >-                  # why it identifies a patient, not a scan or study
@@ -182,6 +184,28 @@ roi_names:
   exclude: [background]
 ```
 - Sources: `{source: huggingface, repo_id: org/name, revision: <40-hex SHA>}` (required), `{source: http, url: ...}`, `{source: dropbox, url: ...}`, `{source: s3, ...}`, `{source: github, repo_id: ...}`, or `{source: composite, sources: [...]}` for data split across hosts (e.g. images on Hugging Face, labels as a tarball).
+- `metadata.duplicates: drop` removes every metadata row whose join key is duplicated, joins the rest, and the review lists those keys and how many scans lost metadata. `error` (the default) fails the build, which is what a duplicated key did before.
+- `metadata.records` (JSON only) is a dotted path to the list of records. Nested objects are flattened to dotted column names, so `keep` and `rename` can name them (`patient.age`).
+- `metadata` may be a list of tables. They are joined in order.
+
+```yaml
+metadata:
+  - file: cases.json
+    format: json
+    records: dataset.cases
+    join:
+      index_col: ImageID
+      metadata_col: id
+    keep: [patient.age]
+  - file: sites.csv
+    format: csv
+    duplicates: drop
+    join:
+      index_col: ImageID
+      metadata_col: scan
+    keep: [site]
+```
+
 - `SampleID` comes from the placeholders shared by the scan and mask patterns, so name them identically in both.
 
 Modalities must be one of `imgindex.model.SUPPORTED_MODALITIES` (CT, MR, PT, US, CR, DX, MG, NM, ...).

@@ -12,8 +12,13 @@ from pathlib import Path
 import pandas as pd
 import pyarrow.parquet as pq
 
-from imgindex.nifti.build import BuildResult
-from imgindex.nifti.config import CollectionConfig, RoiLabelsFile
+from imgindex.nifti.build import BuildResult, MetadataJoinNote
+from imgindex.nifti.config import (
+    CollectionConfig,
+    Metadata,
+    RoiLabelsFile,
+    metadata_tables,
+)
 from imgindex.nifti.listing import Listing, _find_member
 
 _EXAMPLE_LIMIT = 10
@@ -54,7 +59,7 @@ def render_report(
         parts.append(_counts_section(cfg, result.index))
         parts.append(_matching_section(cfg, listing, result))
         parts.append(_linkage_section(cfg, result.index))
-        parts.append(_metadata_section(cfg, result.index, result.metadata_unmatched))
+        parts.append(_metadata_section(cfg, result))
     parts.append(_published_section(cfg, result, published_dir))
     if spotcheck is not None:
         parts.append(_spot_section(spotcheck))
@@ -240,22 +245,48 @@ def _linkage_section(cfg: CollectionConfig, index: pd.DataFrame) -> str:
     return "\n".join(lines)
 
 
-def _metadata_section(
-    cfg: CollectionConfig,
-    index: pd.DataFrame,
-    metadata_unmatched: list[str],
-) -> str:
-    meta = cfg.metadata
-    if meta is None:
+def _metadata_section(cfg: CollectionConfig, result: BuildResult) -> str:
+    tables = metadata_tables(cfg.metadata)
+    if not tables:
         return ""
+    notes = result.metadata_notes
+    if len(notes) != len(tables):
+        notes = [
+            MetadataJoinNote(
+                file=table.file,
+                unmatched=result.metadata_unmatched if len(tables) == 1 else [],
+                dropped_keys=[],
+                scans_lost=0,
+            )
+            for table in tables
+        ]
+    blocks = [
+        _one_metadata_block(
+            table,
+            result.index,
+            note,
+            heading=table.file if len(tables) > 1 else None,
+        )
+        for table, note in zip(tables, notes, strict=True)
+    ]
+    return "## Metadata join\n\n" + "\n".join(blocks)
+
+
+def _one_metadata_block(
+    meta: Metadata,
+    index: pd.DataFrame,
+    note: MetadataJoinNote,
+    *,
+    heading: str | None,
+) -> str:
     renamed = [meta.rename.get(column, column) for column in meta.keep]
     matched, unmatched = _joined_key_sets(index, meta.join.index_col, renamed)
-    examples = sorted({str(item) for item in metadata_unmatched})
-    lines = [
-        "## Metadata join",
-        "",
-        f"Index keys matched: {len(matched)}",
-    ]
+    examples = sorted({str(item) for item in note.unmatched})
+    lines: list[str] = []
+    if heading is not None:
+        lines.append(f"### {heading}")
+        lines.append("")
+    lines.append(f"Index keys matched: {len(matched)}")
     lines.extend(
         _labeled_examples("Index keys unmatched", unmatched, limit=_EXAMPLE_LIMIT)
     )
@@ -266,6 +297,16 @@ def _metadata_section(
             limit=_EXAMPLE_LIMIT,
         )
     )
+    if note.dropped_keys:
+        lines.extend(
+            _labeled_examples(
+                "Dropped duplicate metadata keys",
+                note.dropped_keys,
+                limit=_EXAMPLE_LIMIT,
+            )
+        )
+        lines.append(f"Scans that lost metadata: {note.scans_lost}")
+        lines.append("")
     listed = ", ".join(renamed) if renamed else "none"
     lines.append(f"Joined columns: {listed}")
     lines.append("")
