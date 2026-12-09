@@ -225,6 +225,38 @@ roi_names:
     assert listing.pins[1]["last_modified"] is None
 
 
+class FullPathDownloader(FakeDownloader):
+    """Writes each member at its own relative path, as imgnet does for tars."""
+
+    def download(
+        self,
+        output_path: Path,
+        instance_ids: list[str] | None = None,
+    ) -> None:
+        self.downloads += 1
+        output_path = Path(output_path)
+        for member_id in instance_ids or []:
+            target = output_path / member_id
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(member_id, encoding="utf-8")
+
+
+def test_fetch_member_does_not_reuse_another_member_with_the_same_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = FullPathDownloader([])
+    monkeypatch.setattr(ZenodoSource, "get_downloader", lambda self: fake)
+    cfg = _zenodo_config(tmp_path)
+    dest = tmp_path / "fetched"
+
+    brain = fetch_member(cfg, "Task01_BrainTumour/dataset.json", dest)
+    liver = fetch_member(cfg, "Task03_Liver/dataset.json", dest)
+
+    assert fake.downloads == 2
+    assert brain.read_text(encoding="utf-8") == "Task01_BrainTumour/dataset.json"
+    assert liver.read_text(encoding="utf-8") == "Task03_Liver/dataset.json"
+
+
 def test_fetch_member_caches_and_finds_basename(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

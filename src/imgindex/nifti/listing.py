@@ -87,20 +87,33 @@ def fetch_member(
 
     A file already present under ``dest_dir`` (same relative path, a path
     ending in the member id, or the same basename) is returned as-is.
+    The basename match is only for downloaders that drop the member's
+    directories. A file already bound to a different member is not reused,
+    so ``Task01/dataset.json`` is not returned for ``Task03/dataset.json``.
     """
     destination = Path(dest_dir)
     destination.mkdir(parents=True, exist_ok=True)
-    existing = _find_member(destination, member_id)
+    manifest = _read_manifest(destination)
+    recorded = manifest.get(member_id)
+    if recorded is not None:
+        recorded_path = destination / recorded
+        if recorded_path.is_file():
+            return recorded_path
+
+    claimed = {relative for owner, relative in manifest.items() if owner != member_id}
+    existing = _find_member(destination, member_id, claimed)
     if existing is not None:
+        _remember_member(destination, manifest, member_id, existing)
         return existing
 
     downloader = cfg.source_obj.get_downloader()
     downloader.download(destination, instance_ids=[member_id])
-    found = _find_member(destination, member_id)
+    found = _find_member(destination, member_id, claimed)
     if found is None:
         raise FileNotFoundError(
             f"source download did not produce {member_id} under {destination}"
         )
+    _remember_member(destination, manifest, member_id, found)
     return found
 
 
@@ -294,11 +307,55 @@ def _header_or_none(value: str | None) -> str | None:
     return text or None
 
 
-def _find_member(dest_dir: Path, member_id: str) -> Path | None:
+# Which fetched path belongs to which member id. Two legends can share a
+# filename (dataset.json in every Medical Decathlon task); without this,
+# the basename match returns the first one for every task.
+_MANIFEST_NAME = ".member-paths.json"
+
+
+def _read_manifest(dest_dir: Path) -> dict[str, str]:
+    path = dest_dir / _MANIFEST_NAME
+    if not path.is_file():
+        return {}
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return {}
+    if not isinstance(payload, dict):
+        return {}
+    return {
+        str(member_id): str(relative)
+        for member_id, relative in payload.items()
+        if isinstance(member_id, str) and isinstance(relative, str)
+    }
+
+
+def _remember_member(
+    dest_dir: Path,
+    manifest: dict[str, str],
+    member_id: str,
+    found: Path,
+) -> None:
+    relative = found.relative_to(dest_dir).as_posix()
+    if manifest.get(member_id) == relative:
+        return
+    manifest[member_id] = relative
+    (dest_dir / _MANIFEST_NAME).write_text(
+        json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+
+
+def _find_member(
+    dest_dir: Path,
+    member_id: str,
+    claimed: set[str] | None = None,
+) -> Path | None:
     direct = dest_dir / member_id
     if direct.is_file():
         return direct
 
+    taken = claimed or set()
     basename = PurePosixPath(member_id).name
     suffix_matches: list[Path] = []
     basename_matches: list[Path] = []
@@ -308,6 +365,8 @@ def _find_member(dest_dir: Path, member_id: str) -> Path | None:
         if not path.is_file():
             continue
         relative = path.relative_to(dest_dir).as_posix()
+        if relative == _MANIFEST_NAME or relative in taken:
+            continue
         if relative == member_id or relative.endswith("/" + member_id):
             suffix_matches.append(path)
         elif path.name == basename:
