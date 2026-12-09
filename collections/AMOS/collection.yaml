@@ -1,0 +1,44 @@
+name: AMOS
+category: human
+citation: 10.5281/zenodo.7262581
+homepage: https://jiyuanfeng.github.io/AMOS/
+description: >-
+  AMOS provides 500 CT and 100 MRI scans collected from multi-center,
+  multi-vendor, multi-modality, multi-phase, multi-disease patients, each
+  with voxel-level annotations of 15 abdominal organs, providing challenging
+  examples and a test-bed for studying robust segmentation algorithms under
+  diverse targets and scenarios.
+source:
+  source: zenodo
+  file_type: nifti
+  record_id: "7262581"
+licence:
+  spdx: CC-BY-4.0
+  evidence_url: https://zenodo.org/records/7262581
+  checked_on: 2026-12-08
+  note: >-
+    The pinned Zenodo record (version v2) states license id cc-by-4.0,
+    Creative Commons Attribution 4.0 International. Two other source
+    texts disagree. amos22/dataset.json says "licence": "CC-BY-SA 4.0".
+    The paper appendix B.3 says "All data is distributed under the CC
+    BY-NC-SA (Attribution-NonCommercial-ShareAlike) license" for the
+    copy it describes as hosted on AWS (https://arxiv.org/pdf/2206.08023).
+    The Zenodo record states no separate data-use agreement. The
+    challenge instructions say to download record 7262581 directly; an
+    earlier application form applied only to the previous contest link.
+patterns:
+  scan: amos22/images{Split}/amos_{ImageID:d}.nii.gz
+  mask: amos22/labels{Split}/amos_{ImageID:d}.nii.gz
+modality:
+  placeholder: ImageID
+  ranges:
+    - {min: 1, max: 500, value: CT}
+    - {min: 501, value: MR}
+body_part: abdomen
+roi_names:
+  labels_file: amos22/dataset.json
+  key: labels
+  exclude: [background]
+exclude:
+  - glob: amos22/__MACOSX/*
+    reason: macOS AppleDouble sidecars, not NIfTI volumes.
