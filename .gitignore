@@ -13,6 +13,9 @@ venv/
 .pixi/
 !.pixi/config.toml
 
+# empty dirs for the credential-free blind environment
+.blind/
+
 # notebooks
 .ipynb_checkpoints/
 

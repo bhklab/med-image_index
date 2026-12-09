@@ -38,11 +38,15 @@ Slugs: `covid-19-ct-lung`, `sts-tooth`, `prostate158`, `hntsmrg-2024`, `amos`, `
 
 Each worktree has its own Pixi environment, `build/` and `indexed_datasets/`. The published copy in `~/.local/share/med-imagenet/indexed_datasets` is shared and only read.
 
+Credential-free runs use the committed `blind` Pixi environment: `pixi run -e blind index-nifti <Name>`. Its activation sets `HF_TOKEN` empty, `HF_HUB_DISABLE_IMPLICIT_TOKEN=1`, `GIT_SSH_COMMAND=/bin/false` and `GIT_TERMINAL_PROMPT=0`, and points `HF_HOME`, `GH_CONFIG_DIR` and `IMGNET_INDEX_DIR` at git-ignored `.blind/hf`, `.blind/gh` and `.blind/no-published-index`. Those directories are created when the environment activates (`scripts/setup_blind_dirs.sh`). This replaces an uncommitted `[activation.env]` block in each worktree's `pixi.toml`.
+
+Compare a built index with the published one with `pixi run compare <Name>` (`--published-name` when the published folder name differs, as with MedicalDecathlon / MedicalDecathalon). Audit a subagent transcript with `python scripts/audit_blind.py --worktree-root <worktrees-dir> <transcript.jsonl>`.
+
 ## Credentials
 
 The datasets the jobs read are public (the five Hugging Face repos are not gated), so the jobs run with no credentials:
 
-- **Pixi activation:** each worktree's `pixi.toml` has an uncommitted `[activation.env]` block. It points `HF_HOME` at an empty folder, so `huggingface_hub` finds no token, and points `GH_CONFIG_DIR` at an empty folder, so `gh` is logged out. It also sets `GIT_SSH_COMMAND=/bin/false`. Never commit this block.
+- **Pixi:** `pixi run -e blind <task>` uses the `blind` environment described under Isolation. Do not add a separate uncommitted `[activation.env]` block.
 - **Git:** each worktree has `remote.origin.pushurl` set to an invalid URL and `core.sshCommand=/bin/false` in its worktree-only config, so `git push` fails.
 - **Cursor hooks** (`.cursor/hooks.json`, uncommitted):
   - `guard-shell.py` denies publishing, pushing and credential reads by pattern.
@@ -56,7 +60,7 @@ These limits stop uploads and pushes. They don't stop a job from reading `~/.cac
 
 - Follow `skills/index-nifti-collection/SKILL.md`. Steps 1 to 4 only.
 - Work only in the job's worktree. Touch only `collections/<Name>/collection.yaml`. The indexer writes `reviews/<Name>.md`, `build/<Name>/` and `indexed_datasets/<Name>/`.
-- Don't commit, push or open a PR. Leave the local `pixi.toml` change alone.
+- Don't commit, push or open a PR. Run indexing with `pixi run -e blind` so credentials stay hidden.
 - Don't run `pixi install`; the environment is ready.
 - Don't edit `src/`, `tests/`, the skill, or another collection's files.
 - Never publish anything to Hugging Face. Never run `pixi run release --confirm`.
@@ -84,8 +88,8 @@ Rules:
 - Work only inside your worktree. Only create or edit
   collections/<Name>/collection.yaml.
 - Do not commit, push, open a PR, run pixi install, or edit src/, tests/,
-  the skill or other collections. pixi.toml has a local change that hides
-  credentials: leave it alone.
+  the skill, other collections, or pixi.toml. Run the indexer with
+  `pixi run -e blind`.
 - Never upload to Hugging Face or run `pixi run release --confirm`.
 - The job runs without credentials on purpose. If a command is blocked or
   needs a login, stop and report it; do not work around it.
@@ -134,4 +138,4 @@ you are blocked. Final message:
    - Commit only `collections/<Name>/collection.yaml` and `reviews/<Name>.md` on `reindex/<slug>`, never `pixi.toml`.
    - Cherry-pick that commit into `JoshuaSiraj/repo-cleanup`.
    - Copy `indexed_datasets/<Name>/` into the main checkout (not committed).
-   - Remove the worktree with `git worktree remove --force`, because of the local `pixi.toml` change.
+   - Remove the worktree with `git worktree remove`.

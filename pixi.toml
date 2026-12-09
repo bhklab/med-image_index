@@ -24,8 +24,26 @@ pixi-kernel = ">=0.7.1,<0.8"
 # jupyter's conda solve otherwise picks python-dateutil 4, which breaks aiobotocore.
 python-dateutil = ">=2.9,<3"
 
+# Credential-free indexing. Activation creates the empty dirs these variables name.
+[feature.blind.activation]
+scripts = ["scripts/setup_blind_dirs.sh"]
+
+[feature.blind.activation.env]
+HF_TOKEN = ""
+HF_HUB_DISABLE_IMPLICIT_TOKEN = "1"
+HF_HOME = "$PIXI_PROJECT_ROOT/.blind/hf"
+GH_CONFIG_DIR = "$PIXI_PROJECT_ROOT/.blind/gh"
+GIT_SSH_COMMAND = "/bin/false"
+GIT_TERMINAL_PROMPT = "0"
+IMGNET_INDEX_DIR = "$PIXI_PROJECT_ROOT/.blind/no-published-index"
+
+[feature.blind.tasks]
+setup-blind = "scripts/setup_blind_dirs.sh"
+
 [environments]
 legacy = ["legacy"]
+# `default` is included automatically, so this is the default feature plus blind.
+blind = ["blind"]
 
 [pypi-dependencies]
 med-image-index = { path = ".", editable = true }
