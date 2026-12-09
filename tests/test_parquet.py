@@ -40,3 +40,22 @@ def test_csv_to_parquet_partitions_modalities_and_round_trips(tmp_path: Path) ->
     assert loaded.loc[0, "BodyPartExamined"] == "CHEST"
     assert loaded.loc[1, "BodyPartExamined"] == "HEAD"
     assert pd.isna(loaded.loc[2, "BodyPartExamined"])
+
+
+def test_csv_to_parquet_writes_mixed_number_and_text_as_text(tmp_path: Path) -> None:
+    frame = pd.DataFrame(
+        {
+            "SampleID": ["a", "b"],
+            "Modality": ["CT", "CT"],
+            "filepath": ["a.nii.gz", "b.nii.gz"],
+            "StudyYear": [2000, "2012; 2016"],
+            "Age": [66.0, None],
+        }
+    )
+    output = csv_to_parquet(frame, tmp_path / "parquet")
+
+    loaded = ds.dataset(output, partitioning="hive").to_table().to_pandas()
+    loaded = loaded.sort_values("SampleID").reset_index(drop=True)
+    assert list(loaded["StudyYear"]) == ["2000", "2012; 2016"]
+    assert loaded.loc[0, "Age"] == 66.0
+    assert pd.isna(loaded.loc[1, "Age"])

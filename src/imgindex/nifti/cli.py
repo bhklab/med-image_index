@@ -48,9 +48,14 @@ def main(argv: list[str] | None = None) -> int:
     spotcheck = None
     output_dir = None
     if error is None and result is not None:
-        output_dir = write_collection(cfg, listing, result, args.out)
-        if not args.no_spotcheck:
-            spotcheck = run_spotcheck(cfg, result, build_dir)
+        try:
+            output_dir = write_collection(cfg, listing, result, args.out)
+            if not args.no_spotcheck:
+                spotcheck = run_spotcheck(cfg, result, build_dir)
+        except Exception as exc:  # noqa: BLE001 — still write the review
+            # The review is the record of the run. A write or spot-check
+            # failure used to exit before that file existed.
+            error = f"{type(exc).__name__}: {exc}"
 
     report_text = render_report(
         cfg,
