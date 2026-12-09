@@ -23,6 +23,6 @@ patterns:
   mask: labelsTr/MSWAL_{ImageID:d}.nii.gz
 modality:
   constant: CT
-body_part: abdomen
+body_part: ABDOMEN
 roi_names:
   constant: "gallstone, kidney stone, liver tumor, kidney tumor, pancreatic cancer, liver cyst, kidney cyst"

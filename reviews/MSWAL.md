@@ -1,6 +1,6 @@
 # Review: MSWAL
 
-Listed 2026-12-08T18:19:48.016356+00:00; members_sha256 66a3494c24b4; 970 members.
+Listed 2026-12-09T05:30:45.778586+00:00; members_sha256 66a3494c24b4; 970 members.
 
 ## Source and licence
 
@@ -51,7 +51,49 @@ Samples whose mask count differs from the median (median 1, MAD 0): 0
 
 ## Compared with the published collection
 
-No published collection named MSWAL.
+| Modality | Before | After |
+| --- | ---: | ---: |
+| CT | 484 | 484 |
+| SEG | 484 | 484 |
+
+Samples: 484 → 484
+
+SampleIDs added: 484
+
+```
+1
+101
+102
+103
+104
+105
+106
+108
+109
+11
+```
+
+showing 10 of 484
+
+SampleIDs removed: 484
+
+```
+Tr_1
+Tr_101
+Tr_102
+Tr_103
+Tr_104
+Tr_105
+Tr_106
+Tr_108
+Tr_109
+Tr_11
+```
+
+showing 10 of 484
+
+Columns added: Category, Licence
+Columns removed: Split, class, direction, dtype_numpy, dtype_str, hash, mask.bbox.max_coord, mask.bbox.min_coord, mask.bbox.size, mask.elongation, mask.equivalent_ellipsoid_diameters, mask.equivalent_spherical_perimeter, mask.equivalent_spherical_radius, mask.feret_diameter, mask.flatness, mask.roundness, mask.volume_count, max, mean, min, ndim, nvoxels, origin, reference_scan, size, spacing, std, sum, variance
 
 ## Spot check
 
