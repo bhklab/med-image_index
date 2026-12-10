@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 from datetime import datetime, timezone
@@ -17,6 +18,8 @@ from imgindex.nifti.config import CollectionConfig
 from imgindex.nifti.listing import Listing
 from imgindex.parquet import csv_to_parquet
 
+# Written by write_collection, in the order they are swapped into place.
+_COLLECTION_FILES = ("source.json", "parquet", "provenance.json")
 _VERSION_DISTRIBUTIONS = (
     "med-imagenet",
     "med-imagetools",
@@ -32,38 +35,61 @@ def write_collection(
 ) -> Path:
     """Write ``source.json``, modality-partitioned parquet and provenance.
 
-    Returns the collection directory ``out_root/<name>``.
+    Everything is written beside the old files first and swapped in only
+    once all three are complete, so a failure leaves the previous index as
+    it was. Returns the collection directory ``out_root/<name>``.
     """
     destination = Path(out_root) / cfg.name
     destination.mkdir(parents=True, exist_ok=True)
+    staged = {name: destination / f".{name}.partial" for name in _COLLECTION_FILES}
+    try:
+        for path in staged.values():
+            _remove(path)
 
-    source_payload = cfg.source_obj.model_dump(mode="json")
-    if not source_payload.get("description"):
-        source_payload["description"] = cfg.description
-    _write_json(destination / "source.json", source_payload)
+        source_payload = cfg.source_obj.model_dump(mode="json")
+        if not source_payload.get("description"):
+            source_payload["description"] = cfg.description
+        _write_json(staged["source.json"], source_payload)
 
-    parquet_dir = destination / "parquet"
-    if parquet_dir.exists():
-        shutil.rmtree(parquet_dir)
-    csv_to_parquet(result.index, parquet_dir)
+        csv_to_parquet(result.index, staged["parquet"])
 
-    provenance = {
-        "collection": cfg.name,
-        "listed_at": listing.listed_at,
-        "members_sha256": listing.sha256,
-        "n_members": len(listing.members),
-        "pins": listing.pins,
-        "licence": cfg.licence.model_dump(mode="json"),
-        "citation": cfg.citation,
-        "category": cfg.category,
-        "built_at": datetime.now(timezone.utc).isoformat(),
-        "versions": {
-            name: _distribution_record(name) for name in _VERSION_DISTRIBUTIONS
-        },
-        "git": _git_state(),
-    }
-    _write_json(destination / "provenance.json", provenance)
+        provenance = {
+            "collection": cfg.name,
+            "listed_at": listing.listed_at,
+            "members_sha256": listing.sha256,
+            "n_members": len(listing.members),
+            "pins": listing.pins,
+            "licence": cfg.licence.model_dump(mode="json"),
+            "citation": cfg.citation,
+            "category": cfg.category,
+            "built_at": datetime.now(timezone.utc).isoformat(),
+            "versions": {
+                name: _distribution_record(name) for name in _VERSION_DISTRIBUTIONS
+            },
+            "git": _git_state(),
+        }
+        _write_json(staged["provenance.json"], provenance)
+    except BaseException:
+        for path in staged.values():
+            _remove(path)
+        raise
+
+    # Swap in: the parquet folder by rename, the JSON files by os.replace.
+    previous = destination / ".parquet.previous"
+    _remove(previous)
+    if (destination / "parquet").exists():
+        (destination / "parquet").rename(previous)
+    for name, path in staged.items():
+        os.replace(path, destination / name)
+    _remove(previous)
     return destination
+
+
+def _remove(path: Path) -> None:
+    if path.is_dir():
+        shutil.rmtree(path)
+    elif path.exists():
+        path.unlink()
 
 
 def _write_json(path: Path, payload: dict[str, Any]) -> None:

@@ -206,3 +206,139 @@ def test_module_help() -> None:
     assert completed.returncode == 0
     assert "--no-spotcheck" in completed.stdout
     assert "collection" in completed.stdout
+
+
+TOY = f"""
+name: Toy
+category: human
+source:
+  source: zenodo
+  file_type: nifti
+  record_id: "1"
+{LICENCE}
+patterns:
+  scan: "{{ImageID}}/ct.nii.gz"
+modality:
+  constant: CT
+roi_names:
+  constant: liver
+"""
+
+
+def _run(tmp_path: Path, config: Path, name: str = "Toy") -> int:
+    return main(
+        [
+            name,
+            "--config",
+            str(config),
+            "--no-spotcheck",
+            "--out",
+            str(tmp_path / "indexed_datasets"),
+            "--reviews",
+            str(tmp_path / "reviews"),
+            "--build",
+            str(tmp_path / "build"),
+            "--published",
+            str(tmp_path / "published"),
+        ]
+    )
+
+
+def test_cli_reviews_a_metadata_file_that_cannot_be_fetched(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = tmp_path / "collection.yaml"
+    _write_config(
+        config,
+        TOY
+        + """
+metadata:
+  file: tables/meta.csv
+  format: csv
+  join:
+    index_col: ImageID
+    metadata_col: image_id
+  keep: [age]
+""",
+    )
+    _patch_downloader(monkeypatch, ["s1/ct.nii.gz", "tables/meta.csv"])
+
+    def missing(cfg, member_id, dest_dir):
+        raise FileNotFoundError(f"source download did not produce {member_id}")
+
+    monkeypatch.setattr("imgindex.nifti.build.fetch_member", missing)
+
+    code = _run(tmp_path, config)
+
+    err = capsys.readouterr().err.splitlines()
+    assert code == 1
+    assert (
+        err[-1] == "FileNotFoundError: source download did not produce tables/meta.csv"
+    )
+    report = (tmp_path / "reviews" / "Toy.md").read_text(encoding="utf-8")
+    assert "Build failed" in report
+    assert "tables/meta.csv" in report
+    assert not (tmp_path / "indexed_datasets" / "Toy" / "parquet").exists()
+
+
+def test_cli_keeps_the_previous_index_when_the_write_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config = tmp_path / "collection.yaml"
+    _write_config(config, TOY)
+    _patch_downloader(monkeypatch, ["s1/ct.nii.gz"])
+    assert _run(tmp_path, config) == 0
+    collection = tmp_path / "indexed_datasets" / "Toy"
+    before = {
+        path.relative_to(collection).as_posix(): path.read_bytes()
+        for path in collection.rglob("*")
+        if path.is_file()
+    }
+
+    def broken(index, output_dir, **kwargs):
+        Path(output_dir).mkdir(parents=True)
+        (Path(output_dir) / "half-written.parquet").write_bytes(b"")
+        raise OSError("disk full")
+
+    monkeypatch.setattr("imgindex.nifti.write.csv_to_parquet", broken)
+    _patch_downloader(monkeypatch, ["s1/ct.nii.gz", "s2/ct.nii.gz"])
+
+    assert _run(tmp_path, config) == 1
+    after = {
+        path.relative_to(collection).as_posix(): path.read_bytes()
+        for path in collection.rglob("*")
+        if path.is_file()
+    }
+    assert after == before
+    assert sorted(path.name for path in collection.iterdir()) == [
+        "parquet",
+        "provenance.json",
+        "source.json",
+    ]
+    report = (tmp_path / "reviews" / "Toy.md").read_text(encoding="utf-8")
+    assert "OSError: disk full" in report
+
+
+def test_cli_ends_a_failed_listing_on_its_cause(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = tmp_path / "collection.yaml"
+    _write_config(config, TOY)
+
+    class FailingDownloader:
+        @property
+        def members(self) -> list[str]:
+            raise RuntimeError("Failed to list GitHub repository org/labels@main: 403")
+
+    monkeypatch.setattr(
+        "imgnet.collections.source.ZenodoSource.get_downloader",
+        lambda self: FailingDownloader(),
+    )
+
+    assert _run(tmp_path, config) == 1
+    err = capsys.readouterr().err.splitlines()
+    assert err[-1] == (
+        "listing failed: RuntimeError: "
+        "Failed to list GitHub repository org/labels@main: 403"
+    )
+    assert not (tmp_path / "build" / "Toy" / "members.txt").exists()

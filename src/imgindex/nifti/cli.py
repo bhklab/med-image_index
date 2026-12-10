@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+import traceback
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -35,6 +36,12 @@ def main(argv: list[str] | None = None) -> int:
     except ValidationError as exc:
         print(exc, file=sys.stderr)
         return 1
+    except Exception as exc:  # noqa: BLE001 — end on the cause, not a long log
+        # There is no listing to review. Downloaders can log thousands of
+        # lines first, so the cause is printed last, on one line.
+        traceback.print_exc()
+        print(f"listing failed: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 1
 
     result = None
     error: str | None = None
@@ -44,6 +51,11 @@ def main(argv: list[str] | None = None) -> int:
         error = str(exc)
     except ValidationError as exc:
         error = str(exc)
+    except Exception as exc:  # noqa: BLE001 — still write the review
+        # A labels or metadata file that cannot be fetched, or a network
+        # error, is a failed build like any other.
+        traceback.print_exc()
+        error = f"{type(exc).__name__}: {exc}"
 
     spotcheck = None
     output_dir = None
@@ -55,6 +67,7 @@ def main(argv: list[str] | None = None) -> int:
         except Exception as exc:  # noqa: BLE001 — still write the review
             # The review is the record of the run. A write or spot-check
             # failure used to exit before that file existed.
+            traceback.print_exc()
             error = f"{type(exc).__name__}: {exc}"
 
     report_text = render_report(
