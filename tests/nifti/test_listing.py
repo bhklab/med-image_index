@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -271,6 +272,124 @@ def test_fetch_member_caches_and_finds_basename(
     assert first == second
     assert first.name == "meta.csv"
     assert first.read_text(encoding="utf-8") == "tables/meta.csv"
+
+
+class FlatDownloader(FakeDownloader):
+    """Writes each member by basename, as a downloader that drops folders."""
+
+    def __init__(self, fail: set[str] | None = None) -> None:
+        super().__init__([])
+        self.fail = fail or set()
+
+    def download(
+        self,
+        output_path: Path,
+        instance_ids: list[str] | None = None,
+    ) -> None:
+        self.downloads += 1
+        for member_id in instance_ids or []:
+            target = Path(output_path) / Path(member_id).name
+            target.write_text(member_id, encoding="utf-8")
+            if member_id in self.fail:
+                raise TimeoutError(f"{member_id} stopped after writing")
+
+
+def test_fetch_member_ignores_a_file_it_did_not_download(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = FlatDownloader()
+    monkeypatch.setattr(ZenodoSource, "get_downloader", lambda self: fake)
+    cfg = _zenodo_config(tmp_path)
+    dest = tmp_path / "fetched"
+    stale = dest / "Task01_BrainTumour" / "dataset.json"
+    stale.parent.mkdir(parents=True)
+    stale.write_text("Task01_BrainTumour/dataset.json", encoding="utf-8")
+
+    liver = fetch_member(cfg, "Task03_Liver/dataset.json", dest)
+
+    assert fake.downloads == 1
+    assert liver.read_text(encoding="utf-8") == "Task03_Liver/dataset.json"
+
+
+def test_fetch_member_keeps_flattened_downloads_apart(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = FlatDownloader()
+    monkeypatch.setattr(ZenodoSource, "get_downloader", lambda self: fake)
+    cfg = _zenodo_config(tmp_path)
+    dest = tmp_path / "fetched"
+
+    brain = fetch_member(cfg, "Task01_BrainTumour/dataset.json", dest)
+    liver = fetch_member(cfg, "Task03_Liver/dataset.json", dest)
+    brain_again = fetch_member(cfg, "Task01_BrainTumour/dataset.json", dest)
+
+    assert fake.downloads == 2
+    assert brain_again == brain
+    assert brain.read_text(encoding="utf-8") == "Task01_BrainTumour/dataset.json"
+    assert liver.read_text(encoding="utf-8") == "Task03_Liver/dataset.json"
+
+
+def test_fetch_member_does_not_reuse_a_failed_download(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = FlatDownloader(fail={"tables/meta.csv"})
+    monkeypatch.setattr(ZenodoSource, "get_downloader", lambda self: fake)
+    cfg = _zenodo_config(tmp_path)
+    dest = tmp_path / "fetched"
+
+    with pytest.raises(TimeoutError):
+        fetch_member(cfg, "tables/meta.csv", dest)
+    fake.fail.clear()
+    meta = fetch_member(cfg, "tables/meta.csv", dest)
+
+    assert fake.downloads == 2
+    assert meta.read_text(encoding="utf-8") == "tables/meta.csv"
+
+
+def test_fetch_member_adopts_a_file_recorded_in_the_old_manifest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = FlatDownloader()
+    monkeypatch.setattr(ZenodoSource, "get_downloader", lambda self: fake)
+    cfg = _zenodo_config(tmp_path)
+    dest = tmp_path / "fetched"
+    recorded = dest / "Task01_BrainTumour" / "dataset.json"
+    recorded.parent.mkdir(parents=True)
+    recorded.write_text("Task01_BrainTumour/dataset.json", encoding="utf-8")
+    (dest / ".member-paths.json").write_text(
+        json.dumps(
+            {"Task01_BrainTumour/dataset.json": "Task01_BrainTumour/dataset.json"}
+        ),
+        encoding="utf-8",
+    )
+
+    brain = fetch_member(cfg, "Task01_BrainTumour/dataset.json", dest)
+    liver = fetch_member(cfg, "Task03_Liver/dataset.json", dest)
+
+    assert fake.downloads == 1
+    assert brain != recorded
+    assert recorded.is_file()
+    assert brain.read_text(encoding="utf-8") == "Task01_BrainTumour/dataset.json"
+    assert liver.read_text(encoding="utf-8") == "Task03_Liver/dataset.json"
+
+
+def test_fetch_member_does_not_adopt_a_path_outside_the_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = FlatDownloader()
+    monkeypatch.setattr(ZenodoSource, "get_downloader", lambda self: fake)
+    cfg = _zenodo_config(tmp_path)
+    dest = tmp_path / "fetched"
+    dest.mkdir()
+    (tmp_path / "outside.csv").write_text("outside", encoding="utf-8")
+    (dest / ".member-paths.json").write_text(
+        json.dumps({"tables/meta.csv": "../outside.csv"}), encoding="utf-8"
+    )
+
+    meta = fetch_member(cfg, "tables/meta.csv", dest)
+
+    assert fake.downloads == 1
+    assert meta.read_text(encoding="utf-8") == "tables/meta.csv"
 
 
 class _GitHubResponse:

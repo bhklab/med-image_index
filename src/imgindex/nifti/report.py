@@ -5,7 +5,6 @@ from __future__ import annotations
 import random
 import shutil
 import statistics
-from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
 from fnmatch import fnmatch
@@ -23,7 +22,7 @@ from imgindex.nifti.config import (
     RoiLabelsFile,
     metadata_tables,
 )
-from imgindex.nifti.listing import Listing
+from imgindex.nifti.listing import Listing, _locate_downloads
 
 _EXAMPLE_LIMIT = 10
 _UNMATCHED_LIMIT = 20
@@ -132,7 +131,7 @@ def run_spotcheck(
         except Exception as exc:  # noqa: BLE001 — one call must not fail the others
             for member in group:
                 download_errors[member] = exc
-        located.update(_locate_group(call_dir, group))
+        located.update(_locate_downloads(call_dir, group))
     checks = [
         _check_member(located.get(member), member, kind, download_errors.get(member))
         for member, kind in chosen
@@ -489,33 +488,6 @@ def _spot_section(spotcheck: SpotCheck) -> str:
         lines.append(f"| {_cell(member)} | {_cell(kind)} | {_cell(result)} |")
     lines.append("")
     return "\n".join(lines)
-
-
-def _locate_group(call_dir: Path, group: list[str]) -> dict[str, Path | None]:
-    """Match each member of one download call to the file that call wrote.
-
-    A file at the member's path, or ending in it, wins. A basename match is
-    only for downloaders that drop folders, and only when it is unambiguous:
-    one member of the call has that basename and one written file has it.
-    """
-    files = sorted(path for path in call_dir.rglob("*") if path.is_file())
-    relative = {path: path.relative_to(call_dir).as_posix() for path in files}
-    owners = Counter(PurePosixPath(member).name for member in group)
-    located: dict[str, Path | None] = {}
-    for member in group:
-        exact = [
-            path
-            for path, rel in relative.items()
-            if rel == member or rel.endswith("/" + member)
-        ]
-        if exact:
-            located[member] = min(exact, key=lambda path: len(relative[path]))
-            continue
-        name = PurePosixPath(member).name
-        same_name = [path for path in files if path.name == name]
-        unambiguous = owners[name] == 1 and len(same_name) == 1
-        located[member] = same_name[0] if unambiguous else None
-    return located
 
 
 def _check_member(

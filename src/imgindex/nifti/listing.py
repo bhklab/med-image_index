@@ -5,6 +5,8 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import shutil
+from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
@@ -19,6 +21,8 @@ _LISTING_NAME = "listing.json"
 _CONTENT_RANGE_TOTAL = re.compile(r"/(\d+)\s*$")
 _GITHUB_API = "https://api.github.com/repos"
 _COMMIT_SHA = re.compile(r"^[0-9a-fA-F]{40}$")
+# Written by fetch_member before each member had its own folder.
+_LEGACY_MANIFEST_NAME = ".member-paths.json"
 
 
 @dataclass(frozen=True)
@@ -83,38 +87,81 @@ def fetch_member(
     member_id: str,
     dest_dir: str | Path,
 ) -> Path:
-    """Download one member id into ``dest_dir`` and return its local path.
+    """Download one member id under ``dest_dir`` and return its local path.
 
-    A file already present under ``dest_dir`` (same relative path, a path
-    ending in the member id, or the same basename) is returned as-is.
-    The basename match is only for downloaders that drop the member's
-    directories. A file already bound to a different member is not reused,
-    so ``Task01/dataset.json`` is not returned for ``Task03/dataset.json``.
+    Each member is downloaded into a folder of its own, named from the member
+    id, and a file is only ever returned from that folder. So
+    ``Task01/dataset.json`` is never returned for ``Task03/dataset.json``,
+    even when the downloader drops folders and both land as
+    ``dataset.json``. A later call for the same id reuses the file. The
+    download goes to a ``.partial`` folder first, so a failed download is
+    not reused.
     """
-    destination = Path(dest_dir)
-    destination.mkdir(parents=True, exist_ok=True)
-    manifest = _read_manifest(destination)
-    recorded = manifest.get(member_id)
-    if recorded is not None:
-        recorded_path = destination / recorded
-        if recorded_path.is_file():
-            return recorded_path
+    member_dir = Path(dest_dir) / _member_folder(member_id)
+    if member_dir.is_dir():
+        cached = _locate_downloads(member_dir, [member_id])[member_id]
+        if cached is not None:
+            return cached
+        shutil.rmtree(member_dir)
+    else:
+        adopted = _adopt_recorded_file(Path(dest_dir), member_id, member_dir)
+        if adopted is not None:
+            return adopted
 
-    claimed = {relative for owner, relative in manifest.items() if owner != member_id}
-    existing = _find_member(destination, member_id, claimed)
-    if existing is not None:
-        _remember_member(destination, manifest, member_id, existing)
-        return existing
-
+    partial = member_dir.with_name(member_dir.name + ".partial")
+    if partial.exists():
+        shutil.rmtree(partial)
+    partial.mkdir(parents=True)
     downloader = cfg.source_obj.get_downloader()
-    downloader.download(destination, instance_ids=[member_id])
-    found = _find_member(destination, member_id, claimed)
-    if found is None:
+    downloader.download(partial, instance_ids=[member_id])
+    if _locate_downloads(partial, [member_id])[member_id] is None:
         raise FileNotFoundError(
-            f"source download did not produce {member_id} under {destination}"
+            f"source download did not produce {member_id} under {partial}"
         )
-    _remember_member(destination, manifest, member_id, found)
+    partial.rename(member_dir)
+    found = _locate_downloads(member_dir, [member_id])[member_id]
+    assert found is not None
     return found
+
+
+def _adopt_recorded_file(
+    dest_dir: Path,
+    member_id: str,
+    member_dir: Path,
+) -> Path | None:
+    """Copy a file from the old flat layout into ``member_dir``, if trusted.
+
+    Before each member had its own folder, ``dest_dir/.member-paths.json``
+    recorded which file belonged to which member. Only a file recorded for
+    this exact member id is adopted. Unrecorded files could belong to any
+    member with the same basename and are downloaded again instead. The old
+    file is copied, not moved, so the old layout is left as it was.
+    """
+    manifest_path = dest_dir / _LEGACY_MANIFEST_NAME
+    if not manifest_path.is_file():
+        return None
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return None
+    relative = manifest.get(member_id) if isinstance(manifest, dict) else None
+    if not isinstance(relative, str):
+        return None
+    source = dest_dir / relative
+    rel_path = PurePosixPath(relative)
+    if rel_path.is_absolute() or ".." in rel_path.parts or not source.is_file():
+        return None
+    target = member_dir / relative
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(source, target)
+    return _locate_downloads(member_dir, [member_id])[member_id]
+
+
+def _member_folder(member_id: str) -> str:
+    """A folder name unique to ``member_id`` that is still readable."""
+    readable = re.sub(r"[^A-Za-z0-9._-]+", "_", member_id).strip("._")[:80]
+    digest = hashlib.sha256(member_id.encode("utf-8")).hexdigest()[:12]
+    return f"{readable}-{digest}"
 
 
 def _read_cache(members_path: Path, listing_path: Path) -> Listing | None:
@@ -310,73 +357,32 @@ def _header_or_none(value: str | None) -> str | None:
 # Which fetched path belongs to which member id. Two legends can share a
 # filename (dataset.json in every Medical Decathlon task); without this,
 # the basename match returns the first one for every task.
-_MANIFEST_NAME = ".member-paths.json"
+def _locate_downloads(
+    download_dir: Path,
+    member_ids: list[str],
+) -> dict[str, Path | None]:
+    """Match each member of one download call to the file that call wrote.
 
-
-def _read_manifest(dest_dir: Path) -> dict[str, str]:
-    path = dest_dir / _MANIFEST_NAME
-    if not path.is_file():
-        return {}
-    try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
-        return {}
-    if not isinstance(payload, dict):
-        return {}
-    return {
-        str(member_id): str(relative)
-        for member_id, relative in payload.items()
-        if isinstance(member_id, str) and isinstance(relative, str)
-    }
-
-
-def _remember_member(
-    dest_dir: Path,
-    manifest: dict[str, str],
-    member_id: str,
-    found: Path,
-) -> None:
-    relative = found.relative_to(dest_dir).as_posix()
-    if manifest.get(member_id) == relative:
-        return
-    manifest[member_id] = relative
-    (dest_dir / _MANIFEST_NAME).write_text(
-        json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
-        encoding="utf-8",
-    )
-
-
-def _find_member(
-    dest_dir: Path,
-    member_id: str,
-    claimed: set[str] | None = None,
-) -> Path | None:
-    direct = dest_dir / member_id
-    if direct.is_file():
-        return direct
-
-    taken = claimed or set()
-    basename = PurePosixPath(member_id).name
-    suffix_matches: list[Path] = []
-    basename_matches: list[Path] = []
-    if not dest_dir.exists():
-        return None
-    for path in dest_dir.rglob("*"):
-        if not path.is_file():
+    ``download_dir`` must hold only that call's output. A file at the
+    member's path, or ending in it, wins. A basename match is only for
+    downloaders that drop folders, and only when it is unambiguous: one
+    member of the call has that basename and one written file has it.
+    """
+    files = sorted(path for path in download_dir.rglob("*") if path.is_file())
+    relative = {path: path.relative_to(download_dir).as_posix() for path in files}
+    owners = Counter(PurePosixPath(member).name for member in member_ids)
+    located: dict[str, Path | None] = {}
+    for member in member_ids:
+        exact = [
+            path
+            for path, rel in relative.items()
+            if rel == member or rel.endswith("/" + member)
+        ]
+        if exact:
+            located[member] = min(exact, key=lambda path: len(relative[path]))
             continue
-        relative = path.relative_to(dest_dir).as_posix()
-        if relative == _MANIFEST_NAME or relative in taken:
-            continue
-        if relative == member_id or relative.endswith("/" + member_id):
-            suffix_matches.append(path)
-        elif path.name == basename:
-            basename_matches.append(path)
-
-    def _shortest(paths: list[Path]) -> Path:
-        return min(paths, key=lambda item: len(item.as_posix()))
-
-    if suffix_matches:
-        return _shortest(suffix_matches)
-    if basename_matches:
-        return _shortest(basename_matches)
-    return None
+        name = PurePosixPath(member).name
+        same_name = [path for path in files if path.name == name]
+        unambiguous = owners[name] == 1 and len(same_name) == 1
+        located[member] = same_name[0] if unambiguous else None
+    return located
