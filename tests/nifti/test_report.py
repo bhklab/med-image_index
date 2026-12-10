@@ -367,7 +367,7 @@ roi_names:
         ["s1/ct.nii.gz"],
         ["s1/seg/liver.nii.gz"],
     ]
-    assert {path.name for path, _ in calls} == {"spotcheck"}
+    assert {path.parent.name for path, _ in calls} == {"spotcheck"}
 
 
 def test_spotcheck_reports_a_corrupt_file(
@@ -704,4 +704,96 @@ def test_spotcheck_reports_members_missing_after_download(
     assert [(member, kind, ok, detail) for member, kind, ok, detail in spot.checks] == [
         *[(path, "scan", False, "not downloaded") for path in scans],
         *[(path, "mask", False, "not downloaded") for path in masks],
+    ]
+
+
+def test_spotcheck_does_not_read_another_members_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cfg = _spot_cfg(tmp_path, "Flat")
+
+    def writer(output_path: Path, instance_ids: list[str]) -> None:
+        # A downloader that drops folders, and only s1/ct.nii.gz succeeds.
+        for member in instance_ids:
+            if member != "s1/ct.nii.gz":
+                raise TimeoutError(f"{member} timed out")
+            image = sitk.Image([4, 4, 4], sitk.sitkUInt8)
+            sitk.WriteImage(image, str(output_path / Path(member).name))
+
+    _patch_downloader(monkeypatch, writer)
+    spot = run_spotcheck(cfg, _six_result(), tmp_path / "build")
+    by_member = {member: (ok, detail) for member, _kind, ok, detail in spot.checks}
+    assert by_member["s1/ct.nii.gz"] == (True, "4×4×4 × 1×1×1")
+    assert by_member["s2/ct.nii.gz"] == (False, "TimeoutError: s2/ct.nii.gz timed out")
+    assert by_member["s3/ct.nii.gz"] == (False, "TimeoutError: s3/ct.nii.gz timed out")
+
+
+def test_spotcheck_ignores_files_from_an_earlier_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cfg = _spot_cfg(tmp_path, "Stale")
+    build = tmp_path / "build"
+    _write_volume(build / "spotcheck", ["s1/ct.nii.gz"], valid=True)
+
+    def writer(output_path: Path, instance_ids: list[str]) -> None:
+        raise ConnectionError("network down")
+
+    _patch_downloader(monkeypatch, writer)
+    spot = run_spotcheck(cfg, _spot_result(), build)
+    assert [ok for _member, _kind, ok, _detail in spot.checks] == [False, False]
+
+
+def test_spotcheck_refuses_an_ambiguous_basename_in_one_call(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cfg = _config(
+        tmp_path,
+        f"""
+name: OneTar
+category: human
+source:
+  source: http
+  file_type: nifti
+  url: https://example.com/images.tar.gz
+{LICENCE}
+patterns:
+  scan: "{{ImageID}}/ct.nii.gz"
+modality:
+  constant: CT
+roi_names:
+  constant: liver
+""",
+    )
+    scans = ["a/ct.nii.gz", "b/ct.nii.gz"]
+    frame = pd.DataFrame(
+        {
+            "SampleID": ["a", "b"],
+            "Modality": ["CT", "CT"],
+            "file_type": ["scan", "scan"],
+            "filepath": scans,
+            "ROINames": [pd.NA, pd.NA],
+        }
+    )
+    result = BuildResult(
+        index=frame,
+        unmatched=[],
+        non_nifti=0,
+        excluded=[],
+        duplicates=frame.iloc[0:0],
+        metadata_unmatched=[],
+    )
+
+    def writer(output_path: Path, instance_ids: list[str]) -> None:
+        # Both members share one tar call; the downloader flattens them, so
+        # the second write overwrites the first.
+        for _member in instance_ids:
+            sitk.WriteImage(
+                sitk.Image([4, 4, 4], sitk.sitkUInt8), str(output_path / "ct.nii.gz")
+            )
+
+    _patch_downloader(monkeypatch, writer, HttpSource)
+    spot = run_spotcheck(cfg, result, tmp_path / "build", n_scans=2, n_masks=0)
+    assert [(ok, detail) for _m, _k, ok, detail in spot.checks] == [
+        (False, "not downloaded"),
+        (False, "not downloaded"),
     ]

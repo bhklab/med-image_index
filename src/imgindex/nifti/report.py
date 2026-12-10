@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import random
+import shutil
 import statistics
+from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
 from fnmatch import fnmatch
@@ -21,7 +23,7 @@ from imgindex.nifti.config import (
     RoiLabelsFile,
     metadata_tables,
 )
-from imgindex.nifti.listing import Listing, _find_member
+from imgindex.nifti.listing import Listing
 
 _EXAMPLE_LIMIT = 10
 _UNMATCHED_LIMIT = 20
@@ -107,22 +109,32 @@ def run_spotcheck(
 
     downloader = cfg.source_obj.get_downloader()
     destination = Path(build_dir) / "spotcheck"
-    destination.mkdir(parents=True, exist_ok=True)
+    # Start empty: a file left by an earlier run must never stand in for a
+    # download that failed in this one.
+    if destination.exists():
+        shutil.rmtree(destination)
+    destination.mkdir(parents=True)
     # A tar download streams the whole archive, so members of one tar share a
     # call. Everything else is fetched on its own: one timed-out archive must
-    # not mark files from a different call as failed.
+    # not mark files from a different call as failed. Each call writes into
+    # its own folder, so a member is only matched to a file its call produced.
     download_errors: dict[str, Exception] = {}
+    located: dict[str, Path | None] = {}
     tar_keys = _tar_keys(cfg.source_obj)
     single_tar = _is_single_tar_source(cfg.source_obj)
     members = [member for member, _kind in chosen]
-    for group in _download_groups(members, tar_keys, single_tar=single_tar):
+    groups = _download_groups(members, tar_keys, single_tar=single_tar)
+    for number, group in enumerate(groups):
+        call_dir = destination / f"{number:02d}"
+        call_dir.mkdir()
         try:
-            downloader.download(destination, instance_ids=group)
+            downloader.download(call_dir, instance_ids=group)
         except Exception as exc:  # noqa: BLE001 — one call must not fail the others
             for member in group:
                 download_errors[member] = exc
+        located.update(_locate_group(call_dir, group))
     checks = [
-        _check_member(destination, member, kind, download_errors.get(member))
+        _check_member(located.get(member), member, kind, download_errors.get(member))
         for member, kind in chosen
     ]
     checks.sort(key=lambda item: (0 if item[1] == "scan" else 1, item[0]))
@@ -479,13 +491,39 @@ def _spot_section(spotcheck: SpotCheck) -> str:
     return "\n".join(lines)
 
 
+def _locate_group(call_dir: Path, group: list[str]) -> dict[str, Path | None]:
+    """Match each member of one download call to the file that call wrote.
+
+    A file at the member's path, or ending in it, wins. A basename match is
+    only for downloaders that drop folders, and only when it is unambiguous:
+    one member of the call has that basename and one written file has it.
+    """
+    files = sorted(path for path in call_dir.rglob("*") if path.is_file())
+    relative = {path: path.relative_to(call_dir).as_posix() for path in files}
+    owners = Counter(PurePosixPath(member).name for member in group)
+    located: dict[str, Path | None] = {}
+    for member in group:
+        exact = [
+            path
+            for path, rel in relative.items()
+            if rel == member or rel.endswith("/" + member)
+        ]
+        if exact:
+            located[member] = min(exact, key=lambda path: len(relative[path]))
+            continue
+        name = PurePosixPath(member).name
+        same_name = [path for path in files if path.name == name]
+        unambiguous = owners[name] == 1 and len(same_name) == 1
+        located[member] = same_name[0] if unambiguous else None
+    return located
+
+
 def _check_member(
-    destination: Path,
+    found: Path | None,
     member: str,
     kind: str,
     download_error: Exception | None,
 ) -> tuple[str, str, bool, str]:
-    found = _find_member(destination, member)
     if found is None:
         if download_error is not None:
             return member, kind, False, _error_detail(download_error)
