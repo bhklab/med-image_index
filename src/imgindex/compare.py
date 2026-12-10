@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import argparse
 import sys
+from collections import Counter
+from collections.abc import Iterable
 from pathlib import Path
 
 import pandas as pd
@@ -13,21 +15,44 @@ from imgindex.validate import read_index
 
 DEFAULT_LOCAL_ROOT = Path("indexed_datasets")
 _EXAMPLE_LIMIT = 10
+_ARCHIVE_SUFFIXES = (".tar.gz", ".tgz", ".zip", ".tar")
 
 
 def normalize_filepath(path: str) -> str:
     """Collapse path forms that differ without changing the file.
 
-    A doubled leading folder (``batch_3/batch_3/x``) becomes ``batch_3/x``.
-    A leading ``<archive>.zip/`` or ``<archive>.tar/`` segment is dropped.
+    A leading ``<archive>.zip/`` (or ``.tar``, ``.tar.gz``, ``.tgz``) segment
+    becomes the archive's stem, which is how imgnet prefixes archive
+    members. Then a doubled leading folder (``batch_3/batch_3/x``) becomes
+    ``batch_3/x``. The archive name is kept, so ``A.tar/x`` and ``B.tar/x``
+    stay different.
     """
     parts = path.replace("\\", "/").strip("/").split("/")
     parts = [part for part in parts if part and part != "."]
-    if parts and (parts[0].endswith(".zip") or parts[0].endswith(".tar")):
-        parts = parts[1:]
+    if parts:
+        for suffix in _ARCHIVE_SUFFIXES:
+            if parts[0].endswith(suffix) and len(parts[0]) > len(suffix):
+                parts[0] = parts[0][: -len(suffix)]
+                break
     if len(parts) >= 2 and parts[0] == parts[1]:
         parts = parts[1:]
     return "/".join(parts)
+
+
+def normalized_paths(paths: Iterable[str]) -> dict[str, str]:
+    """Map each distinct path of one index to the form it is compared under.
+
+    A path whose normalised form is shared with another path of the same
+    index keeps its raw form: normalising must never merge two files.
+    """
+    forms = {path: normalize_filepath(path) for path in set(paths)}
+    while True:
+        counts = Counter(forms.values())
+        merged = [path for path, form in forms.items() if counts[form] > 1]
+        if not any(forms[path] != path for path in merged):
+            return forms
+        for path in merged:
+            forms[path] = path
 
 
 def render_comparison(
@@ -197,10 +222,16 @@ def _paths_section(
     if normalized:
         lines.append(
             "Normalisation collapses a doubled leading folder "
-            "(`batch_3/batch_3/x` → `batch_3/x`) and strips a leading "
-            "`<archive>.zip/` or `<archive>.tar/` segment."
+            "(`batch_3/batch_3/x` → `batch_3/x`) and turns a leading "
+            "`<archive>.zip/` or `<archive>.tar/` segment into `<archive>/`. "
+            "A path that would then match another path of the same index "
+            "is compared as it is."
         )
         lines.append("")
+        for side, frame in (("local", local), ("published", published)):
+            kept = _kept_raw(frame)
+            if kept:
+                lines.extend(_labeled_examples(f"Not normalised in {side}", kept))
     lines.extend(_labeled_examples("Only local", sorted(local_paths - published_paths)))
     lines.extend(
         _labeled_examples("Only published", sorted(published_paths - local_paths))
@@ -296,12 +327,21 @@ def _sample_ids(frame: pd.DataFrame) -> set[str]:
 def _filepaths(frame: pd.DataFrame, *, normalized: bool) -> set[str]:
     if frame.empty or "filepath" not in frame.columns:
         return set()
-    paths: set[str] = set()
-    for value in frame["filepath"].map(_blank_to_none):
-        if value is None:
-            continue
-        paths.add(normalize_filepath(value) if normalized else value)
-    return paths
+    raw = {value for value in frame["filepath"].map(_blank_to_none) if value}
+    if not normalized:
+        return raw
+    return set(normalized_paths(raw).values())
+
+
+def _kept_raw(frame: pd.DataFrame) -> list[str]:
+    """Paths left unnormalised because they would merge with another path."""
+    if frame.empty or "filepath" not in frame.columns:
+        return []
+    raw = {value for value in frame["filepath"].map(_blank_to_none) if value}
+    forms = normalized_paths(raw)
+    return sorted(
+        path for path, form in forms.items() if form == path != normalize_filepath(path)
+    )
 
 
 def _modality_by_path(frame: pd.DataFrame) -> dict[str, set[str]]:
@@ -313,12 +353,12 @@ def _modality_by_path(frame: pd.DataFrame) -> dict[str, set[str]]:
         if "Modality" in frame.columns
         else pd.Series([None] * len(frame), index=frame.index)
     )
-    for raw_path, modality in zip(
-        frame["filepath"].map(_blank_to_none), modalities, strict=True
-    ):
+    raw_paths = frame["filepath"].map(_blank_to_none)
+    forms = normalized_paths(path for path in raw_paths if path)
+    for raw_path, modality in zip(raw_paths, modalities, strict=True):
         if raw_path is None:
             continue
-        path = normalize_filepath(raw_path)
+        path = forms[raw_path]
         grouped.setdefault(path, set())
         if modality is not None:
             grouped[path].add(modality)

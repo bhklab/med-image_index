@@ -7,7 +7,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from imgindex.compare import main, normalize_filepath
+from imgindex.compare import main, normalize_filepath, normalized_paths
 from imgindex.parquet import csv_to_parquet
 
 
@@ -39,10 +39,25 @@ def _row(
 def test_normalize_filepath_collapses_doubled_folder_and_archive() -> None:
     assert normalize_filepath("batch_3/batch_3/scan.nii.gz") == "batch_3/scan.nii.gz"
     assert (
-        normalize_filepath("labels.zip/batch_3/batch_3/scan.nii.gz")
-        == "batch_3/scan.nii.gz"
+        normalize_filepath("batch_3.zip/batch_3/scan.nii.gz") == "batch_3/scan.nii.gz"
     )
-    assert normalize_filepath("scans.tar/case/ct.nii.gz") == "case/ct.nii.gz"
+    assert normalize_filepath("scans.tar/case/ct.nii.gz") == "scans/case/ct.nii.gz"
+    assert normalize_filepath("scans.tar.gz/case/ct.nii.gz") == "scans/case/ct.nii.gz"
+    assert normalize_filepath("scans.tgz/scans/ct.nii.gz") == "scans/ct.nii.gz"
+
+
+def test_normalize_filepath_keeps_files_from_different_archives_apart() -> None:
+    assert normalize_filepath("A.tar/x.nii.gz") != normalize_filepath("B.tar/x.nii.gz")
+
+
+def test_normalized_paths_never_merge_two_files_of_one_index() -> None:
+    forms = normalized_paths(["a/a/x.nii.gz", "a/x.nii.gz", "b/b/y.nii.gz"])
+    assert forms == {
+        "a/a/x.nii.gz": "a/a/x.nii.gz",
+        "a/x.nii.gz": "a/x.nii.gz",
+        "b/b/y.nii.gz": "b/y.nii.gz",
+    }
+    assert len(set(forms.values())) == 3
 
 
 def test_compare_reports_path_and_column_differences(
@@ -61,7 +76,7 @@ def test_compare_reports_path_and_column_differences(
     )
     published_rows = [
         _row("a", "CT", "batch_3/batch_3/scan.nii.gz", roi="CT"),
-        _row("b", "CT", "labels.zip/batch_3/batch_3/seg.nii.gz", roi="SEG"),
+        _row("b", "CT", "batch_3.zip/batch_3/seg.nii.gz", roi="SEG"),
         _row("d", "CT", "only/published.nii.gz", roi="CT"),
     ]
     published = _frame(published_rows)
@@ -87,9 +102,9 @@ def test_compare_reports_path_and_column_differences(
     assert "only/published.nii.gz" in report
     raw, normalised = report.split("## File paths after normalisation", 1)
     assert "batch_3/batch_3/scan.nii.gz" in raw
-    assert "labels.zip/batch_3/batch_3/seg.nii.gz" in raw
+    assert "batch_3.zip/batch_3/seg.nii.gz" in raw
     assert "batch_3/batch_3/scan.nii.gz" not in normalised
-    assert "labels.zip/" not in normalised
+    assert "batch_3.zip/" not in normalised
     assert "extra/mr.nii.gz" in normalised
     assert "only/published.nii.gz" in normalised
     assert "batch_3/seg.nii.gz: local SEG, published CT" in report
