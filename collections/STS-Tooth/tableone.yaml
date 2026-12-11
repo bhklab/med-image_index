@@ -1,0 +1,28 @@
+# Scope and LabelState are the folder names in
+# collections/STS-Tooth/collection.yaml (Integrity and ROI; Labeled and
+# Unlabeled). The indexed volumes are CBCT, stored with modality CT.
+# No PatientID.
+collection: STS-Tooth
+unit: image
+variables:
+  - source: Scope
+    as: Subset
+    type: categorical
+    level: unit
+  - source: LabelState
+    as: LabelState
+    type: categorical
+    level: unit
+  - source: Modality
+    as: Modality
+    type: categorical
+    level: unit
+exclude:
+  SampleID: identifier
+  file_type: index
+  filepath: path
+  BodyPartExamined: constant
+  ROINames: empty
+  Category: index
+  Licence: index
+  ScanID: identifier

@@ -1,0 +1,86 @@
+# metadata.xlsx. No PatientID, so Age and Sex are counted per image.
+# Sex is missing on 46.7% of the 9,901 training rows, matching the Unknown
+# row of Table 1 in arXiv:2507.01291. One age is 0.
+# tumor? is the pancreatic-tumor yes/no in that table (about 1,076 yes).
+# This index has 1,077 ones and 8,824 zeros.
+# ImageTr_* bundles are PanTS-tr (n=9,000) and ImageTe_* is PanTS-te (n=901)
+# (collections/PanTSMini/collection.yaml).
+# Site mixes anonymized letters (A, B, I) with strings such as "15 Sites".
+collection: PanTSMini
+unit: image
+variables:
+  - source: Age
+    as: Age
+    type: continuous
+    parse: dicom_age
+    level: patient
+    nonnormal: true
+  - source: Sex
+    as: Sex
+    type: categorical
+    map: sex
+    level: patient
+  - source: Manufacturer
+    as: Manufacturer
+    type: categorical
+    map: manufacturer
+    level: unit
+  # Case variants of one model name, collapsed to the more common spelling.
+  - source: ManufacturerModel
+    as: ScannerModel
+    type: categorical
+    level: unit
+    map: scanner_model
+  - source: ContrastPhase
+    as: ContrastPhase
+    type: categorical
+    level: unit
+  - source: Site
+    as: Site
+    type: categorical
+    level: unit
+  - source: SiteNationality
+    as: Country
+    type: categorical
+    level: unit
+  - source: Tumor
+    as: Tumor
+    type: categorical
+    level: unit
+    map:
+      "1": "Yes"
+      "0": "No"
+  - source: Bundle
+    as: Split
+    type: categorical
+    level: unit
+    map:
+      ImageTr_00000001_00001000: Train
+      ImageTr_00001001_00002000: Train
+      ImageTr_00002001_00003000: Train
+      ImageTr_00003001_00004000: Train
+      ImageTr_00004001_00005000: Train
+      ImageTr_00005001_00006000: Train
+      ImageTr_00006001_00007000: Train
+      ImageTr_00007001_00008000: Train
+      ImageTr_00008001_00009000: Train
+      ImageTe_00009001_00009901: Test
+  - source: Modality
+    as: Modality
+    type: categorical
+    level: unit
+exclude:
+  SampleID: identifier
+  file_type: index
+  filepath: path
+  BodyPartExamined: constant
+  ROINames: empty
+  Category: index
+  Licence: index
+  ImageID: identifier
+  Shape: voxel geometry
+  Spacing: voxel geometry
+  StudyType: free text
+  SiteDetail: free text
+  StudyYear: date
+  StructuredReport: free text

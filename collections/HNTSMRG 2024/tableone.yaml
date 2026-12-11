@@ -1,0 +1,27 @@
+# preRT and midRT are the two scans per patient named in
+# collections/HNTSMRG 2024/collection.yaml (pre-RT and mid-RT T2 MRI).
+collection: HNTSMRG 2024
+unit: image
+variables:
+  - source: Timepoint
+    as: Timepoint
+    type: categorical
+    level: unit
+    map:
+      preRT: Pre-RT
+      midRT: Mid-RT
+  - source: Modality
+    as: Modality
+    type: categorical
+    level: unit
+exclude:
+  SampleID: identifier
+  PatientID: identifier
+  file_type: index
+  filepath: path
+  BodyPartExamined: constant
+  ROINames: empty
+  Category: index
+  Licence: index
+  ScanStem: identifier
+  MaskStem: empty
