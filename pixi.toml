@@ -40,10 +40,24 @@ IMGNET_INDEX_DIR = "$PIXI_PROJECT_ROOT/.blind/no-published-index"
 [feature.blind.tasks]
 setup-blind = "scripts/setup_blind_dirs.sh"
 
+# Separate environment: importing jarvais loads autogluon and torch.
+[feature.tableone.pypi-dependencies]
+jarvais = "==0.21.0"
+
+# Documentation site (mkdocs.yml). `pixi run docs-serve` previews it locally.
+[feature.docs.dependencies]
+mkdocs-material = ">=9.5,<10"
+
+[feature.docs.tasks]
+docs-serve = "mkdocs serve"
+docs-build = "mkdocs build --strict"
+
 [environments]
 legacy = ["legacy"]
+docs = { features = ["docs"], no-default-feature = true }
 # `default` is included automatically, so this is the default feature plus blind.
 blind = ["blind"]
+tableone = ["tableone"]
 
 [pypi-dependencies]
 med-image-index = { path = ".", editable = true }
@@ -54,6 +68,8 @@ tcia_utils = "<3.2.0"
 openpyxl = ">=3.1.5, <4"
 pyarrow = ">=15, <22"
 tabulate = ">=0.10.0, <0.11"
+# The version jarvais 0.21 pins. Building a table does not import jarvais.
+tableone = "==0.9.1"
 pydicom = ">= 2.4.5"
 huggingface_hub = ">= 1.26.0"
 pyyaml = ">=6"
@@ -65,6 +81,9 @@ ruff = ">=0.8"
 
 [tasks]
 test = "pytest tests -q"
+tableone = "python -m imgindex.tableone build"
+tableone-profile = "python -m imgindex.tableone profile"
+tableone-values = "python -m imgindex.tableone values"
 index-nifti = "python -m imgindex.nifti"
 index-tcia = "python -m imgindex.tcia"
 release = "python -m imgindex.release"
