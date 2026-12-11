@@ -1,0 +1,95 @@
+name: PanTSMini
+category: human
+citation: 10.52202/085713-1065
+homepage: https://github.com/MrGiovanni/PanTS
+description: >-
+  PanTS (The Pancreatic Tumor Segmentation Dataset) is a large-scale,
+  multi-institutional dataset of 36,390 three-dimensional CT volumes from
+  145 medical centers, with expert-validated voxel-wise annotations of
+  pancreatic tumors, the pancreas head, body, and tail, and 24 surrounding
+  anatomical structures. This release is the public subset: training images
+  PanTS-tr (n=9,000) and in-distribution testing images PanTS-te (n=901).
+source:
+  source: composite
+  file_type: nifti
+  sources:
+    - source: huggingface
+      file_type: nifti
+      repo_id: BodyMaps/PanTSMini
+      revision: 3b1cd61108116b58ea5c1ddb3512c1847d965f96
+    - source: http
+      file_type: nifti
+      url: http://www.cs.jhu.edu/~zongwei/dataset/PanTSMini_Label.tar.gz
+licence:
+  spdx: CC-BY-NC-SA-4.0
+  evidence_url: https://huggingface.co/datasets/BodyMaps/PanTSMini
+  checked_on: 2026-12-08
+  note: >-
+    The Hugging Face dataset card sets license cc-by-nc-sa-4.0. The paper
+    states that the data and annotation are licensed as CC BY-NC-SA
+    (https://arxiv.org/html/2507.01291, section 3), which covers the label
+    archive as well as the images. No separate data-use agreement is stated
+    on the dataset card, in the paper, or in the GitHub download
+    instructions. The GitHub repository LICENSE file is CC BY-NC-ND 4.0 and
+    is the repository licence, not the licence of these image and label files.
+patterns:
+  scan: "PanTSMini_{Bundle}/{ImageID}/ct.nii.gz"
+  mask: "PanTSMini_Label/{ImageID}/segmentations/{ROIName}.nii.gz"
+modality:
+  constant: CT
+body_part: ABDOMEN
+roi_names:
+  placeholder: ROIName
+metadata:
+  file: metadata.xlsx
+  format: xlsx
+  sep: null
+  join:
+    index_col: ImageID
+    metadata_col: PanTS ID
+    extract: null
+  keep:
+    - shape
+    - spacing
+    - ct phase
+    - sex
+    - age
+    - manufacturer
+    - manufacturer model
+    - study type
+    - site
+    - site detail
+    - site nationality
+    - study year
+    - tumor?
+    - structured report
+  rename:
+    shape: Shape
+    spacing: Spacing
+    ct phase: ContrastPhase
+    sex: Sex
+    age: Age
+    manufacturer: Manufacturer
+    manufacturer model: ManufacturerModel
+    study type: StudyType
+    site: Site
+    site detail: SiteDetail
+    site nationality: SiteNationality
+    study year: StudyYear
+    tumor?: Tumor
+    structured report: StructuredReport
+exclude:
+  - glob: "PanTS_*/segmentations/*"
+    reason: >-
+      HTTP listing of PanTSMini_Label.tar.gz repeats each per-structure
+      mask without the archive name. The PanTSMini_Label/ form is indexed.
+  - glob: "PanTS_*/combined_labels.nii.gz"
+    reason: >-
+      Duplicate listing, without the archive name, of the merged label
+      volume excluded below.
+  - glob: "PanTSMini_Label/*/combined_labels.nii.gz"
+    reason: >-
+      Merged label map of the same annotations as
+      segmentations/*.nii.gz, which is the layout documented in the
+      dataset file structure. The integer class map for this volume is
+      in the PanTS data README.

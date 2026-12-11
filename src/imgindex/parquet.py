@@ -77,10 +77,37 @@ def prepare_index_for_parquet(index_df: pd.DataFrame) -> pd.DataFrame:
         raise ValueError(f"missing required column {MODALITY_COLUMN!r}")
 
     prepared_index_df = index_df.copy()
+    # A metadata column can be an integer in one row and text in another
+    # (a study year, or a range such as "2012; 2016"). Arrow refuses that mix,
+    # so only such a column is written as text. A column Arrow can store keeps
+    # its type: a yes/no column with gaps stays bool, a list stays a list.
+    for column in prepared_index_df.columns:
+        values = prepared_index_df[column]
+        if values.dtype == object and not _arrow_accepts(values):
+            prepared_index_df[column] = values.map(_text_or_none)
+
     prepared_index_df[MODALITY_COLUMN] = sanitize_modality_for_partitioning(
         prepared_index_df[MODALITY_COLUMN]
     )
     return prepared_index_df
+
+
+def _arrow_accepts(values: pd.Series) -> bool:
+    """Whether Arrow can store this column under one inferred type."""
+    try:
+        pa.array(values, from_pandas=True)
+    except (pa.ArrowInvalid, pa.ArrowTypeError, pa.ArrowNotImplementedError):
+        return False
+    return True
+
+
+def _text_or_none(value: object) -> str | None:
+    """String form of one cell, or None when the cell is missing."""
+    if value is None or value is pd.NA:
+        return None
+    if isinstance(value, float) and pd.isna(value):
+        return None
+    return str(value)
 
 
 def write_modality_partitioned_parquet(

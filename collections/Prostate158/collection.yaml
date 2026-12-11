@@ -1,0 +1,48 @@
+name: Prostate158
+category: human
+citation: 10.5281/zenodo.6481141
+homepage: https://github.com/kbressem/prostate158
+description: >-
+  Expert-annotated 3.0 Tesla biparametric prostate MRI from Charité
+  Universitätsmedizin Berlin. Each study has axial T2-weighted, high-b-value
+  diffusion-weighted, and ADC images in NIfTI, with segmentations of the
+  central gland and peripheral zone on T2-weighted images and of PI-RADS 4–5
+  lesions on ADC and T2-weighted images. This record is the training deposit
+  (139 studies); case folders are numbered from the 158-patient cohort.
+source:
+  source: zenodo
+  file_type: nifti
+  record_id: "6481141"
+licence:
+  spdx: null
+  evidence_url: https://zenodo.org/api/records/6481141
+  checked_on: 2026-12-08
+  note: >-
+    The Zenodo record API for 6481141 has no metadata.license field.
+    DataCite lists only the access right "Restricted Access"
+    (info:eu-repo/semantics/restrictedAccess), not a data licence.
+    The Data in Brief article (10.1016/j.dib.2022.108739) is CC-BY-4.0
+    and states that sharing the images is prohibited and each user must
+    request access; that is the article licence and an access rule, not
+    an SPDX licence for the NIfTI files. The kbressem/prostate158 code
+    repository is MIT and does not licence the images.
+patterns:
+  scan: prostate158_train/train/{CaseID:d}/{Sequence}.nii.gz
+  mask: prostate158_train/train/{CaseID:d}/{Sequence}_{ROI}_reader{Reader:d}.nii.gz
+modality:
+  constant: MR
+body_part: PROSTATE
+roi_names:
+  placeholder: ROI
+patient_id:
+  column: CaseID
+  evidence: >-
+    The Data in Brief cohort table reports 139 training patients, and the
+    methods kept a single MRI per patient. train.csv and valid.csv together
+    list 139 distinct ID values, one row per case folder, with no shared IDs.
+exclude:
+  - glob: "prostate158_train/train/*/empty.nii.gz"
+    reason: >-
+      All-background stand-in named in train.csv and valid.csv as
+      adc_tumor_reader1 when the study has no PI-RADS 4–5 lesion.
+      It is not a scan and not a segmentation of a structure.

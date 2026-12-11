@@ -1,0 +1,103 @@
+name: MedicalDecathlon
+category: human
+citation: 10.48550/arXiv.1902.09063
+homepage: http://medicaldecathlon.com/
+description: >-
+  The Medical Segmentation Decathlon is ten labelled 3D medical image
+  datasets, released so general-purpose semantic segmentation methods can be
+  compared across anatomies and modalities. The tasks are brain tumour, heart,
+  liver, hippocampus, prostate, lung, pancreas, hepatic vessel, spleen, and
+  colon. Images were collected in routine clinical practice at multiple
+  institutions, de-identified, converted to NIfTI, and labelled by expert
+  raters. This index uses the ten task tar archives linked from the AWS
+  download page, pinned to the S3 object versions last modified on 14 August
+  2020.
+source:
+  source: composite
+  file_type: nifti
+  sources:
+    - source: http
+      file_type: nifti
+      url: https://msd-for-monai.s3-us-west-2.amazonaws.com/Task01_BrainTumour.tar?versionId=GGb3au0oJ_TTvN7jw0HE17RKvzVTFj0R
+    - source: http
+      file_type: nifti
+      url: https://msd-for-monai.s3-us-west-2.amazonaws.com/Task02_Heart.tar?versionId=x53E84pgydUwV5P3n.X6nGYeVR.8rXnP
+    - source: http
+      file_type: nifti
+      url: https://msd-for-monai.s3-us-west-2.amazonaws.com/Task03_Liver.tar?versionId=OqOCHSBBkJfAa17hvCBHYSXFDa7V7tp4
+    - source: http
+      file_type: nifti
+      url: https://msd-for-monai.s3-us-west-2.amazonaws.com/Task04_Hippocampus.tar?versionId=jTBN5vvBRZ2p_cVsYxV7iZLZPX.CCbtM
+    - source: http
+      file_type: nifti
+      url: https://msd-for-monai.s3-us-west-2.amazonaws.com/Task05_Prostate.tar?versionId=7tf8LEfV.WJrOwkEBXOjI.0dau5ngIgR
+    - source: http
+      file_type: nifti
+      url: https://msd-for-monai.s3-us-west-2.amazonaws.com/Task06_Lung.tar?versionId=sPj6vnq7pgN1UEeh9nb8vGP0_2ZufMcA
+    - source: http
+      file_type: nifti
+      url: https://msd-for-monai.s3-us-west-2.amazonaws.com/Task07_Pancreas.tar?versionId=lVhRU5n2ulILHz6suffqgfgJ__KFj.3q
+    - source: http
+      file_type: nifti
+      url: https://msd-for-monai.s3-us-west-2.amazonaws.com/Task08_HepaticVessel.tar?versionId=d30uHpFgWhrmuYotTRybXM.p.XOTko9M
+    - source: http
+      file_type: nifti
+      url: https://msd-for-monai.s3-us-west-2.amazonaws.com/Task09_Spleen.tar?versionId=u9MV3mfxTN7wGVSoym.9ILtE6QMxdFu9
+    - source: http
+      file_type: nifti
+      url: https://msd-for-monai.s3-us-west-2.amazonaws.com/Task10_Colon.tar?versionId=ex4QMP5cErA.m.bE_IPN8xacTja3qjd3
+licence:
+  spdx: CC-BY-SA-4.0
+  evidence_url: http://medicaldecathlon.com/
+  checked_on: 2026-12-08
+  note: null
+patterns:
+  # Archive member ids are listed with the task folder first. The same paths
+  # are also listed without that folder; those duplicates are excluded.
+  scan: "{Task}/images{Split}/{CaseID}.nii.gz"
+  mask: "{Task}/labels{Split}/{CaseID}.nii.gz"
+modality:
+  # One file per case. Brain and prostate are 4D (several sequences in one
+  # volume); the index modality is still MR. Values are the task folder.
+  placeholder: Task
+  values:
+    Task01_BrainTumour: MR
+    Task02_Heart: MR
+    Task04_Hippocampus: MR
+    Task05_Prostate: MR
+    Task03_Liver: CT
+    Task06_Lung: CT
+    Task07_Pancreas: CT
+    Task08_HepaticVessel: CT
+    Task09_Spleen: CT
+    Task10_Colon: CT
+# Each task is one anatomy. Hippocampus is part of the brain, and the hepatic
+# vessel task is liver anatomy, so both use that region.
+body_part:
+  placeholder: Task
+  values:
+    Task01_BrainTumour: BRAIN
+    Task02_Heart: HEART
+    Task03_Liver: LIVER
+    Task04_Hippocampus: BRAIN
+    Task05_Prostate: PROSTATE
+    Task06_Lung: LUNG
+    Task07_Pancreas: PANCREAS
+    Task08_HepaticVessel: LIVER
+    Task09_Spleen: SPLEEN
+    Task10_Colon: COLON
+roi_names:
+  labels_file: "{Task}/dataset.json"
+  key: labels
+  exclude: [background]
+exclude:
+  - glob: "images*/*"
+    reason: >-
+      Duplicate listing of each tar without the task folder. The same files
+      are indexed under TaskXX_*/.
+  - glob: "labels*/*"
+    reason: >-
+      Duplicate listing of each tar without the task folder. The same files
+      are indexed under TaskXX_*/.
+  - glob: "*/*/._*"
+    reason: macOS AppleDouble sidecar, not an image or a mask.

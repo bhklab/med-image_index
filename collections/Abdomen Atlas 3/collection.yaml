@@ -1,0 +1,108 @@
+name: Abdomen Atlas 3
+category: human
+citation: 10.48550/arXiv.2501.04678
+homepage: https://huggingface.co/datasets/AbdomenAtlas/AbdomenAtlas3.0Mini
+description: >-
+  AbdomenAtlas 3.0 is a public dataset of abdominal CT scans with paired
+  radiology reports and per-voxel annotations. The release indexed here has
+  9,262 CT volumes in NIfTI, with masks for liver, kidney, and pancreatic
+  tumors, blood vessels, liver and pancreas sub-segments, and surrounding
+  organs, plus structured and narrative reports.
+source:
+  source: huggingface
+  file_type: nifti
+  repo_id: AbdomenAtlas/AbdomenAtlas3.0Mini
+  revision: f94cd3f4b9aa046e681f00b21a880af39c511146
+licence:
+  spdx: CC-BY-NC-SA-4.0
+  evidence_url: https://huggingface.co/datasets/AbdomenAtlas/AbdomenAtlas3.0Mini/blob/main/README.md
+  checked_on: 2026-12-08
+  note: null
+patterns:
+  # Images and masks live in separate range-named tarballs, so the archive
+  # folder is a placeholder and is not part of SampleID.
+  scan: image_only/{ImageArchive}/{SampleID}/ct.nii.gz
+  mask: mask_only/{MaskArchive}/{SampleID}/segmentations/{ROIName}.nii.gz
+modality:
+  constant: CT
+body_part: ABDOMEN
+roi_names:
+  placeholder: ROIName
+metadata:
+  file: AbdomenAtlas3.0MiniWithMeta.csv
+  format: csv
+  sep: null
+  join:
+    index_col: SampleID
+    metadata_col: BDMAP ID
+    extract: null
+  keep:
+    - sex
+    - age
+    - scanner
+    - contrast
+    - liver volume (cm^3)
+    - total liver lesion volume (cm^3)
+    - number of liver lesion instances
+    - largest liver lesion diameter (cm)
+    - largest liver lesion location (1-8)
+    - largest liver lesion attenuation (hyperattenuating, isoattenuating, hypoattenuating)
+    - pancreas volume (cm^3)
+    - total pancreatic lesion volume (cm^3)
+    - number of pancreatic lesion instances
+    - largest pancreatic lesion diameter (cm)
+    - largest pancreatic lesion location (head, body, tail)
+    - largest pancreatic lesion attenuation (hyperattenuating, isoattenuating, hypoattenuating)
+    - left kidney volume (cm^3)
+    - right kidney volume (cm^3)
+    - kidney volume (cm^3)
+    - total kidney lesion volume (cm^3)
+    - number of kidney lesion instances
+    - largest kidney lesion diameter (cm)
+    - largest kidney lesion location (left, right)
+    - largest kidney lesion attenuation (hyperattenuating, isoattenuating, hypoattenuating)
+    - spleen volume (cm^3)
+    - total colon lesion volume (cm^3)
+    - number of colon lesion instances
+    - largest colon lesion diameter (cm)
+    - largest colon lesion attenuation (hyperattenuating, isoattenuating, hypoattenuating)
+    - radiologist note
+    - structured report
+    - narrative report
+    - fusion structured report
+    - fusion narrative report
+  rename:
+    sex: Sex
+    age: Age
+    scanner: Scanner
+    contrast: ContrastPhase
+    liver volume (cm^3): LiverVolumeCm3
+    total liver lesion volume (cm^3): TotalLiverLesionVolumeCm3
+    number of liver lesion instances: LiverLesionCount
+    largest liver lesion diameter (cm): LargestLiverLesionDiameterCm
+    largest liver lesion location (1-8): LargestLiverLesionLocation
+    largest liver lesion attenuation (hyperattenuating, isoattenuating, hypoattenuating): LargestLiverLesionAttenuation
+    pancreas volume (cm^3): PancreasVolumeCm3
+    total pancreatic lesion volume (cm^3): TotalPancreaticLesionVolumeCm3
+    number of pancreatic lesion instances: PancreaticLesionCount
+    largest pancreatic lesion diameter (cm): LargestPancreaticLesionDiameterCm
+    largest pancreatic lesion location (head, body, tail): LargestPancreaticLesionLocation
+    largest pancreatic lesion attenuation (hyperattenuating, isoattenuating, hypoattenuating): LargestPancreaticLesionAttenuation
+    left kidney volume (cm^3): LeftKidneyVolumeCm3
+    right kidney volume (cm^3): RightKidneyVolumeCm3
+    kidney volume (cm^3): KidneyVolumeCm3
+    total kidney lesion volume (cm^3): TotalKidneyLesionVolumeCm3
+    number of kidney lesion instances: KidneyLesionCount
+    largest kidney lesion diameter (cm): LargestKidneyLesionDiameterCm
+    largest kidney lesion location (left, right): LargestKidneyLesionLocation
+    largest kidney lesion attenuation (hyperattenuating, isoattenuating, hypoattenuating): LargestKidneyLesionAttenuation
+    spleen volume (cm^3): SpleenVolumeCm3
+    total colon lesion volume (cm^3): TotalColonLesionVolumeCm3
+    number of colon lesion instances: ColonLesionCount
+    largest colon lesion diameter (cm): LargestColonLesionDiameterCm
+    largest colon lesion attenuation (hyperattenuating, isoattenuating, hypoattenuating): LargestColonLesionAttenuation
+    radiologist note: RadiologistNote
+    structured report: StructuredReport
+    narrative report: NarrativeReport
+    fusion structured report: FusionStructuredReport
+    fusion narrative report: FusionNarrativeReport

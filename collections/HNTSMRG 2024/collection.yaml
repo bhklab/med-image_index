@@ -1,0 +1,55 @@
+name: HNTSMRG 2024
+category: human
+citation: 10.5281/zenodo.11199559
+homepage: https://hntsmrg24.grand-challenge.org/
+description: >-
+  Public training set for the Head and Neck Tumor Segmentation for MR-Guided
+  Applications (HNTSMRG) 2024 challenge. 150 patients with histologically
+  proven head and neck cancer (predominantly oropharyngeal cancer or cancer
+  of unknown primary) treated with radiotherapy at The University of Texas
+  MD Anderson Cancer Center. Each patient has a pre-RT T2-weighted MRI
+  (1–3 weeks before radiotherapy) and a mid-RT T2-weighted MRI (2–4 weeks
+  into radiotherapy), with multi-observer STAPLE masks of the primary gross
+  tumor volume (GTVp) and involved metastatic lymph nodes (GTVn). Images are
+  a mix of fat-suppressed and non-fat-suppressed sequences and are cropped
+  from the top of the clavicles to the bottom of the nasal septum. This
+  record is the only Zenodo version (11199559, published 2024-05-15).
+source:
+  source: zenodo
+  file_type: nifti
+  record_id: "11199559"
+licence:
+  spdx: CC-BY-NC-4.0
+  evidence_url: https://zenodo.org/records/11199559
+  checked_on: 2026-12-08
+  note: >-
+    Zenodo metadata.license.id is cc-by-nc-4.0. LICENSE.txt in the same
+    record is Creative Commons Attribution-NonCommercial 4.0 International.
+patterns:
+  # A placeholder can appear only once per pattern, and the filename repeats
+  # the patient id and timepoint already captured from the folders. Those
+  # repeated filename prefixes are separate placeholders so SampleID stays
+  # "{PatientID}_{Timepoint}".
+  scan: HNTSMRG24_train/{PatientID:d}/{Timepoint}/{ScanStem}_T2.nii.gz
+  mask: HNTSMRG24_train/{PatientID:d}/{Timepoint}/{MaskStem}_mask.nii.gz
+modality:
+  constant: MR
+body_part: HEADNECK
+roi_names:
+  constant: "GTVp, GTVn"
+patient_id:
+  column: PatientID
+  evidence: >-
+    The Zenodo record says 150 unique patients are included and that
+    anonymized patient numeric identifiers are used. The patient folder is
+    documented as that identifier (example "2"), and the same number is the
+    ID in ID_timepoint_image/mask.nii.gz. The folder id has 150 distinct
+    values, one per patient, each with a pre-RT and a mid-RT scan.
+exclude:
+  - glob: "HNTSMRG24_train/*/midRT/*_registered.nii.gz"
+    reason: >-
+      Registered copies of the pre-RT T2 volume and its mask, warped into
+      mid-RT space as a convenience input for challenge Task 2. The record
+      describes two scans per patient (pre-RT and mid-RT). These files are
+      that same pre-RT acquisition on a new grid, so only the original
+      pre-RT and mid-RT files are indexed.

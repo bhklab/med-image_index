@@ -1,28 +1,73 @@
 [workspace]
 authors = ["Joshua Siraj <joshua.siraj@ryerson.ca>"]
 channels = ["conda-forge"]
+description = "Builds the Med-ImageNet index of public medical imaging collections (TCIA/IDC DICOM and NIfTI)"
 name = "med-image_index"
 platforms = ["linux-64", "osx-arm64"]
 version = "0.1.0"
 
 [dependencies]
 python = ">=3.11,<3.14"
-jupyterlab = ">=4.6.2,<5"
 numpy = "<2"
-pixi-kernel = ">=0.7.1,<0.8"
 rarfile = ">=4.2,<5"
 unrar = ">=0.4,<0.5"
-notebook = ">=7.6.2,<8"
 liblzma = ">=5.8.3,<6"
 unzip = ">=6.0,<7"
 hf-xet = ">=1.5.2,<2"
+# nbia-toolkit 350ec55 imports platformdirs._set_platform_dir_class, removed in 4.14.8.
+platformdirs = ">=4.3.7,<4.14.8"
+
+[feature.legacy.dependencies]
+jupyterlab = ">=4.6.2,<5"
+notebook = ">=7.6.2,<8"
+pixi-kernel = ">=0.7.1,<0.8"
+# jupyter's conda solve otherwise picks python-dateutil 4, which breaks aiobotocore.
+python-dateutil = ">=2.9,<3"
+
+# Credential-free indexing. Activation creates the empty dirs these variables name.
+[feature.blind.activation]
+scripts = ["scripts/setup_blind_dirs.sh"]
+
+[feature.blind.activation.env]
+HF_TOKEN = ""
+HF_HUB_DISABLE_IMPLICIT_TOKEN = "1"
+HF_HOME = "$PIXI_PROJECT_ROOT/.blind/hf"
+GH_CONFIG_DIR = "$PIXI_PROJECT_ROOT/.blind/gh"
+GIT_SSH_COMMAND = "/bin/false"
+GIT_TERMINAL_PROMPT = "0"
+IMGNET_INDEX_DIR = "$PIXI_PROJECT_ROOT/.blind/no-published-index"
+
+[feature.blind.tasks]
+setup-blind = "scripts/setup_blind_dirs.sh"
+
+[environments]
+legacy = ["legacy"]
+# `default` is included automatically, so this is the default feature plus blind.
+blind = ["blind"]
 
 [pypi-dependencies]
 med-image-index = { path = ".", editable = true }
-nbia-toolkit = { git = "https://github.com/bhklab/nbia-toolkit.git", branch = "project/med-imagenet-indexing" }
+med-imagenet = { git = "https://github.com/bhklab/med-imagenet.git", rev = "c87be6ebc3ceedb32c1f80b8d9035be787ccfc65" }
+med-imagetools = { git = "https://github.com/bhklab/med-imagetools.git", rev = "8ed570714bfa46c565e4d3d95746376389202d53" }
+nbia-toolkit = { git = "https://github.com/bhklab/nbia-toolkit.git", rev = "350ec55061732fbf3e747ecac711130975650901" }
 tcia_utils = "<3.2.0"
 openpyxl = ">=3.1.5, <4"
 pyarrow = ">=15, <22"
 tabulate = ">=0.10.0, <0.11"
 pydicom = ">= 2.4.5"
 huggingface_hub = ">= 1.26.0"
+pyyaml = ">=6"
+# The spot check falls back to nibabel for headers SimpleITK rejects.
+nibabel = ">=5, <6"
+pytest = ">=8"
+simpleitk = ">=2.3"
+ruff = ">=0.8"
+
+[tasks]
+test = "pytest tests -q"
+index-nifti = "python -m imgindex.nifti"
+index-tcia = "python -m imgindex.tcia"
+release = "python -m imgindex.release"
+validate = "python -m imgindex.validate"
+compare = "python -m imgindex.compare"
+lint = "ruff check src tests && ruff format --check src tests"

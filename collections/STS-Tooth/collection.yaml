@@ -1,0 +1,26 @@
+name: STS-Tooth
+category: human
+citation: 10.5281/zenodo.10597292
+homepage: https://zenodo.org/records/10597292
+description: >-
+  Multimodal dental dataset for semi-supervised tooth segmentation, released
+  as STS-2D-Tooth (panoramic X-ray images and masks) and STS-3D-Tooth (CBCT
+  volumes and masks, split into Integrity and ROI subsets, with labeled and
+  unlabeled cases).
+source:
+  source: zenodo
+  file_type: nifti
+  record_id: "10597292"
+licence:
+  spdx: CC-BY-4.0
+  evidence_url: https://zenodo.org/records/10597292
+  checked_on: 2026-12-08
+  note: null
+patterns:
+  scan: SD-Tooth/STS-3D-Tooth/{Scope}/{LabelState}/Image/{ScanID}.nii.gz
+  mask: SD-Tooth/STS-3D-Tooth/{Scope}/Labeled/Mask/{ScanID}.nii.gz
+modality:
+  constant: CT
+body_part: JAW
+roi_names:
+  constant: tooth
