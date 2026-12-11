@@ -1,0 +1,78 @@
+# meta.csv (collections/Totalsegmentator/collection.yaml). No PatientID,
+# so Age and Sex are counted per image. Three ages are above 110
+# (115, 117, 118) and nine are 0. split is the words train and test.
+# Institution letters are the anonymized institute column, not hospital names.
+collection: Totalsegmentator
+unit: image
+variables:
+  - source: PatientAge
+    as: Age
+    type: continuous
+    parse: dicom_age
+    level: patient
+    nonnormal: true
+  - source: PatientSex
+    as: Sex
+    type: categorical
+    map: sex
+    level: patient
+  - source: InstitutionName
+    as: Site
+    type: categorical
+    level: unit
+  - source: study_type
+    as: StudyType
+    type: categorical
+    level: unit
+  - source: split
+    as: Split
+    type: categorical
+    level: unit
+    map:
+      train: Train
+      test: Test
+  - source: Manufacturer
+    as: Manufacturer
+    type: categorical
+    map: manufacturer
+    level: unit
+  # "biograph 128" and "biograph128" are one model name.
+  - source: scanner_model
+    as: ScannerModel
+    type: categorical
+    level: unit
+    map: scanner_model
+  - source: kvp
+    as: KVP
+    type: continuous
+    parse: float
+    level: unit
+    modalities: [CT]
+  - source: slice_thickness
+    as: SliceThickness
+    type: continuous
+    parse: float
+    level: unit
+    nonnormal: true
+  # pathology is missing on 38% of rows.
+  - source: pathology
+    as: Pathology
+    type: categorical
+    level: unit
+  - source: pathology_location
+    as: PathologyLocation
+    type: categorical
+    level: unit
+  - source: Modality
+    as: Modality
+    type: categorical
+    level: unit
+exclude:
+  SampleID: identifier
+  file_type: index
+  filepath: path
+  BodyPartExamined: empty
+  ROINames: empty
+  Category: index
+  Licence: index
+  convolution_kernel: high cardinality

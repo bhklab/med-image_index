@@ -1,0 +1,165 @@
+# Canonical table-one names. A build warns when a variable's `as` is not here.
+- name: Age
+  type: continuous
+  level: patient
+  description: Patient age in years.
+- name: Sex
+  type: categorical
+  level: patient
+  description: Patient sex.
+- name: Weight
+  type: continuous
+  level: patient
+  description: Patient weight.
+- name: Manufacturer
+  type: categorical
+  level: unit
+  description: Scanner manufacturer.
+- name: ScannerModel
+  type: categorical
+  level: unit
+  description: Scanner model name.
+- name: SliceThickness
+  type: continuous
+  level: unit
+  description: Nominal slice thickness.
+- name: KVP
+  type: continuous
+  level: unit
+  description: Tube peak kilovoltage.
+- name: MagneticFieldStrength
+  type: continuous
+  level: unit
+  description: MR field strength in tesla.
+- name: Radiopharmaceutical
+  type: categorical
+  level: unit
+  description: PET radiopharmaceutical.
+- name: Contrast
+  type: categorical
+  level: unit
+  description: Contrast agent.
+- name: BodyPart
+  type: categorical
+  level: unit
+  description: Body part examined.
+- name: ContrastPhase
+  type: categorical
+  level: unit
+  description: Contrast phase of the acquisition.
+- name: Split
+  type: categorical
+  level: unit
+  description: Train, validation, or test split.
+- name: Modality
+  type: categorical
+  level: unit
+  description: Imaging modality.
+- name: Site
+  type: categorical
+  level: unit
+  description: Imaging site or institution, as recorded.
+- name: Task
+  type: categorical
+  level: unit
+  description: Challenge task or dataset the image belongs to.
+- name: Sequence
+  type: categorical
+  level: unit
+  description: MRI sequence or named acquisition of one scan.
+- name: Timepoint
+  type: categorical
+  level: unit
+  description: When the scan was taken relative to treatment.
+- name: Subset
+  type: categorical
+  level: unit
+  description: Named subset of the collection.
+- name: LabelState
+  type: categorical
+  level: unit
+  description: Whether the case has a segmentation label.
+- name: BMI
+  type: continuous
+  level: patient
+  description: Body mass index.
+- name: Malignancy
+  type: categorical
+  level: patient
+  description: Whether the case was pathologically malignant.
+- name: Histology
+  type: categorical
+  level: patient
+  description: Tumor histologic subtype.
+- name: TStage
+  type: categorical
+  level: patient
+  description: Pathologic T stage.
+- name: NStage
+  type: categorical
+  level: patient
+  description: Pathologic N stage.
+- name: MStage
+  type: categorical
+  level: patient
+  description: Pathologic M stage.
+- name: Grade
+  type: categorical
+  level: patient
+  description: Tumor grade.
+- name: SmokingHistory
+  type: categorical
+  level: patient
+  description: Smoking history.
+- name: RiskCategory
+  type: categorical
+  level: patient
+  description: Clinical risk category.
+- name: Pathology
+  type: categorical
+  level: unit
+  description: Pathology category recorded for the scan.
+- name: PathologyLocation
+  type: categorical
+  level: unit
+  description: Anatomical location of the recorded pathology.
+- name: StudyType
+  type: categorical
+  level: unit
+  description: Study or protocol family.
+- name: Diagnosis
+  type: categorical
+  level: unit
+  description: Diagnosis label for the case.
+- name: ReferenceStandard
+  type: categorical
+  level: unit
+  description: How the diagnosis label was established, or which public dataset it came from.
+- name: Tumor
+  type: categorical
+  level: unit
+  description: Whether a tumor is marked present.
+- name: Country
+  type: categorical
+  level: unit
+  description: Country codes recorded for the contributing site.
+- name: DataSource
+  type: categorical
+  level: unit
+  description: Where the image file was obtained.
+- name: LiverVolume
+  type: continuous
+  level: unit
+  description: Liver volume in cubic centimetres.
+- name: PancreasVolume
+  type: continuous
+  level: unit
+  description: Pancreas volume in cubic centimetres.
+- name: KidneyVolume
+  type: continuous
+  level: unit
+  description: Combined kidney volume in cubic centimetres.
+- name: SpleenVolume
+  type: continuous
+  level: unit
+  description: Spleen volume in cubic centimetres.

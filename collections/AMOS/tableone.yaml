@@ -1,0 +1,55 @@
+# AMOS Zenodo metadata is labeled_data_meta_0000_0599.csv
+# (collections/AMOS/collection.yaml). No PatientID, so Age and Sex are
+# counted per image.
+collection: AMOS
+unit: image
+variables:
+  - source: PatientAge
+    as: Age
+    type: continuous
+    parse: dicom_age
+    level: patient
+    nonnormal: true
+  - source: PatientSex
+    as: Sex
+    type: categorical
+    map: sex
+    level: patient
+  - source: Manufacturer
+    as: Manufacturer
+    type: categorical
+    map: manufacturer
+    level: unit
+  - source: ScannerModel
+    as: ScannerModel
+    type: categorical
+    level: unit
+    map: scanner_model
+  # Site in the Zenodo CSV is only the tokens "center" and "people".
+  # arXiv:2206.08023 says the scans come from two medical centers; these
+  # tokens are not hospital names.
+  - source: Site
+    as: Site
+    type: categorical
+    level: unit
+  # Folder codes imagesTr / imagesVa / imagesTs. Not relabelled: the paper's
+  # scanner split (arXiv:2206.08023, Table 2) is not these folder counts.
+  - source: Split
+    as: Split
+    type: categorical
+    level: unit
+  - source: Modality
+    as: Modality
+    type: categorical
+    level: unit
+exclude:
+  SampleID: identifier
+  file_type: index
+  filepath: path
+  BodyPartExamined: constant
+  ROINames: empty
+  Category: index
+  Licence: index
+  ImageID: identifier
+  BirthDate: date
+  AcquisitionDate: date

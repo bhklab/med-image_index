@@ -1,0 +1,38 @@
+# Sequence tokens are the eight scans named in
+# collections/LLD-MMRI/collection.yaml: non-contrast, arterial, venous,
+# delay, T2-weighted, diffusion-weighted, T1 in-phase, and T1 out-of-phase.
+# LesionCategory is an integer 0-6. The collection text names seven
+# diagnoses and does not give the code list, so the integers are kept.
+collection: LLD-MMRI
+unit: image
+variables:
+  - source: LesionCategory
+    as: Diagnosis
+    type: categorical
+    level: patient
+  - source: Sequence
+    as: Sequence
+    type: categorical
+    level: unit
+    map:
+      "C-pre": Non-contrast
+      "C+A": Arterial
+      "C+V": Venous
+      "C+Delay": Delayed
+      "T2WI": T2-weighted
+      DWI: DWI
+      InPhase: T1 in-phase
+      OutPhase: T1 out-of-phase
+  - source: Modality
+    as: Modality
+    type: categorical
+    level: unit
+exclude:
+  SampleID: identifier
+  PatientID: identifier
+  file_type: index
+  filepath: path
+  BodyPartExamined: constant
+  ROINames: empty
+  Category: index
+  Licence: index

@@ -1,0 +1,29 @@
+# adc, dwi, and t2 are the three series named in
+# collections/Prostate158/collection.yaml: ADC, high-b-value
+# diffusion-weighted, and axial T2-weighted.
+collection: Prostate158
+unit: image
+variables:
+  - source: Sequence
+    as: Sequence
+    type: categorical
+    level: unit
+    map:
+      adc: ADC
+      dwi: DWI
+      t2: T2-weighted
+  - source: Modality
+    as: Modality
+    type: categorical
+    level: unit
+exclude:
+  SampleID: identifier
+  PatientID: identifier
+  file_type: index
+  filepath: path
+  BodyPartExamined: constant
+  ROINames: empty
+  Category: index
+  Licence: empty
+  ROI: empty
+  Reader: empty

@@ -1,0 +1,19 @@
+# The pinned Hugging Face revision only has imagesTr (484 volumes).
+# The description's testing set of 210 is not in this index, so there is
+# no Split column. No PatientID.
+collection: MSWAL
+unit: image
+variables:
+  - source: Modality
+    as: Modality
+    type: categorical
+    level: unit
+exclude:
+  SampleID: identifier
+  file_type: index
+  filepath: path
+  BodyPartExamined: constant
+  ROINames: empty
+  Category: index
+  Licence: index
+  ImageID: identifier

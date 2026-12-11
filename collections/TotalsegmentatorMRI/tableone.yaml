@@ -1,0 +1,86 @@
+# meta.csv. No PatientID, so Age and Sex are counted per image.
+# The description says some images come from the Imaging Data Commons
+# (column source). usb is left as recorded.
+# magnetic_field_strength is mostly tesla. 21 rows are 15000, which is
+# 1.5 T written in gauss; they stay in the numeric summary.
+# scanning_sequence keeps DICOM codes, including Python-list spellings
+# such as "['SE', 'IR']" and the typo unkown.
+# repetition_time and echo_time mix seconds and milliseconds, so they are
+# not summarised as one number. Two ages are 0. scanner_model "unkown" is
+# kept so the typo stays visible. "MAGNETOM Vida fit" is the same model as
+# "MAGNETOM Vida Fit".
+collection: TotalsegmentatorMRI
+unit: image
+variables:
+  - source: age
+    as: Age
+    type: continuous
+    parse: dicom_age
+    level: patient
+    nonnormal: true
+  - source: gender
+    as: Sex
+    type: categorical
+    map: sex
+    level: patient
+  - source: institute
+    as: Site
+    type: categorical
+    level: unit
+  - source: study_type
+    as: StudyType
+    type: categorical
+    level: unit
+  - source: manufacturer
+    as: Manufacturer
+    type: categorical
+    map: manufacturer
+    level: unit
+  - source: scanner_model
+    as: ScannerModel
+    type: categorical
+    level: unit
+    map: scanner_model
+  - source: slice_thickness
+    as: SliceThickness
+    type: continuous
+    parse: float
+    level: unit
+    nonnormal: true
+  - source: scanning_sequence
+    as: Sequence
+    type: categorical
+    level: unit
+  - source: magnetic_field_strength
+    as: MagneticFieldStrength
+    type: continuous
+    parse: float
+    level: unit
+    nonnormal: true
+    modalities: [MR]
+  - source: source
+    as: DataSource
+    type: categorical
+    level: unit
+  - source: split
+    as: Split
+    type: categorical
+    level: unit
+    map:
+      train: Train
+      test: Test
+  - source: Modality
+    as: Modality
+    type: categorical
+    level: unit
+exclude:
+  SampleID: identifier
+  file_type: index
+  filepath: path
+  BodyPartExamined: empty
+  ROINames: empty
+  Category: index
+  Licence: index
+  ImageID: identifier
+  repetition_time: mixed units
+  echo_time: mixed units

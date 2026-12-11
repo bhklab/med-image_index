@@ -1,0 +1,50 @@
+# clinical_information.xlsx. label is PDAC versus non-PDAC.
+# level mixes how the label was set (histopathology, cytology, radiology)
+# with the public dataset a case was taken from (MSD_dataset, NIH_dataset).
+# See https://github.com/DIAGNijmegen/panorama_labels and
+# https://panorama.grand-challenge.org/datasets-imaging-labels/
+collection: PANORAMA
+unit: image
+variables:
+  - source: patient_age
+    as: Age
+    type: continuous
+    parse: dicom_age
+    level: patient
+    nonnormal: true
+  - source: patient_sex
+    as: Sex
+    type: categorical
+    map: sex
+    level: patient
+  - source: scanner
+    as: Manufacturer
+    type: categorical
+    map: manufacturer
+    level: unit
+  - source: label
+    as: Diagnosis
+    type: categorical
+    level: unit
+  - source: level
+    as: ReferenceStandard
+    type: categorical
+    level: unit
+  - source: Modality
+    as: Modality
+    type: categorical
+    level: unit
+exclude:
+  SampleID: identifier
+  PatientID: identifier
+  file_type: index
+  filepath: path
+  BodyPartExamined: constant
+  ROINames: empty
+  Category: index
+  Licence: index
+  Batch: download batch
+  StudyID: identifier
+  SeriesID: identifier
+  Annotation: empty
+  anonymized_study_date: date
