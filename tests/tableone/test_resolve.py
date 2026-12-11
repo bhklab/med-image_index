@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 import yaml
 
 from imgindex.tableone.config import (
@@ -217,6 +218,29 @@ def test_new_variable_fields_roundtrip(tmp_path: Path) -> None:
     assert loaded.variables[0].modalities == ["CT"]
     assert loaded.variables[0].map == "kvp"
     assert loaded.variables[0].nonnormal is True
+
+
+def test_dicom_source_that_misspells_a_keyword_is_an_error(
+    dicom_root: Path, tmp_path: Path
+) -> None:
+    loaded = load_collection(dicom_root, "TinyDicom")
+    _write_shared(tmp_path)
+    _write_override(
+        tmp_path,
+        "TinyDicom",
+        {
+            "variables": [
+                {
+                    "source": "Radiopharmaceutcal",
+                    "as": "Radiopharmaceutical",
+                    "type": "categorical",
+                    "optional": True,
+                }
+            ]
+        },
+    )
+    with pytest.raises(ValueError, match="did you mean 'Radiopharmaceutical'"):
+        resolve_config(loaded, tmp_path)
 
 
 def _write_shared(repo: Path) -> None:
