@@ -37,3 +37,6 @@ new_index/
 data
 
 temp.py
+
+# mkdocs output
+site/
