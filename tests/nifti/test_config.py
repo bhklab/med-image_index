@@ -8,6 +8,7 @@ import pytest
 from pydantic import ValidationError
 
 from imgindex.nifti.config import (
+    Metadata,
     ModalityConstant,
     RoiLabelsFile,
     RoiPlaceholder,
@@ -346,3 +347,23 @@ roi_names:
     assert isinstance(cfg.roi_names, RoiLabelsFile)
     assert cfg.roi_names.exclude == ["background"]
     assert cfg.modality.ranges[1].max is None
+
+
+def _metadata(rename: dict[str, str]) -> dict[str, object]:
+    return {
+        "file": "meta.csv",
+        "format": "csv",
+        "join": {"index_col": "ImageID", "metadata_col": "image_id"},
+        "keep": list(rename),
+        "rename": rename,
+    }
+
+
+def test_rename_to_a_misspelt_dicom_keyword_is_an_error() -> None:
+    with pytest.raises(ValidationError, match="did you mean 'ManufacturerModelName'"):
+        Metadata.model_validate(_metadata({"manufacturer model": "ManufacturerModel"}))
+
+
+def test_rename_to_keywords_and_own_names_is_fine() -> None:
+    rename = {"age": "PatientAge", "site": "Site", "liver (cm^3)": "LiverVolumeCm3"}
+    assert Metadata.model_validate(_metadata(rename)).rename == rename

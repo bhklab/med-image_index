@@ -8,6 +8,7 @@ from typing import Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from imgindex.keywords import near_miss_message
 from imgindex.tableone.load import Collection
 from imgindex.tableone.parse import PARSERS
 
@@ -170,7 +171,25 @@ def _load_dicom_config(name: str, repo_root: Path) -> TableOneConfig:
     if override.is_file():
         cfg = _merge_override(cfg, override)
 
+    sources = f"{path} + {override}" if override.is_file() else str(path)
+    _require_dicom_keywords(cfg, sources)
     return cfg
+
+
+def _require_dicom_keywords(cfg: TableOneConfig, sources: str) -> None:
+    """DICOM index columns are DICOM keywords: reject a misspelt ``source``.
+
+    A misspelt optional source would otherwise vanish from the table
+    without an error.
+    """
+    problems = [
+        message
+        for variable in cfg.variables
+        if (message := near_miss_message(variable.source, f"{variable.as_} source"))
+        is not None
+    ]
+    if problems:
+        raise ValueError(f"{sources}: " + "; ".join(problems))
 
 
 def _merge_override(base: TableOneConfig, path: Path) -> TableOneConfig:

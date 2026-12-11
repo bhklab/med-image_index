@@ -26,6 +26,8 @@ variables:
     map: manufacturer
     level: unit
   # Case variants of one model name, collapsed to the more common spelling.
+  # The built index still has ManufacturerModel; collection.yaml now renames
+  # to ManufacturerModelName, so change this source after the next rebuild.
   - source: ManufacturerModel
     as: ScannerModel
     type: categorical

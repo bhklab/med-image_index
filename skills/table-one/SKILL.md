@@ -94,7 +94,7 @@ Open `build/<Name>/tableone/tableone.md` and work through the checklist below. C
 
 ## Workflow: DICOM collections
 
-DICOM collections share `tableone/dicom.yaml`. Curate the shared maps across all collections at once.
+DICOM collections share `tableone/dicom.yaml`. A `source` in a DICOM config is a DICOM keyword; one that is almost a keyword (`Radiopharmaceutcal`) is an error that names the keyword. Curate the shared maps across all collections at once.
 
 ```bash
 pixi run tableone --all --published --allow-unmapped
