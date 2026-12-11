@@ -9,6 +9,8 @@ You write one config file, `collections/<Name>/collection.yaml`, and run the ind
 
 A person reviews every result. You never publish.
 
+The workflow below is drawn in [docs/workflows.md](../../docs/workflows.md). If you change the steps here, update that diagram too.
+
 ## Hard rules
 
 - **Never push, upload or open a PR on the Hugging Face index** (`bhklab2026/med-image-index`). The built index stays local in `indexed_datasets/` (git-ignored).
