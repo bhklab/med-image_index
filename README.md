@@ -14,6 +14,8 @@ The published index is the Hugging Face dataset [bhklab2026/med-image-index](htt
 
 **TCIA.** DICOM collections are crawled from NBIA metadata: public collection names, then series updated since a given date. Details: [docs/tcia-collections.md](docs/tcia-collections.md).
 
+**Agent workflows.** Two agent skills do the per-collection work: indexing a NIfTI collection, and writing its Table 1 (cohort summary). Diagrams of both, and of how they fit together: [docs/workflows.md](docs/workflows.md), or the clickable [docs/workflows.html](docs/workflows.html) (open it from a clone).
+
 ## Quick start
 
 ```bash
@@ -24,17 +26,29 @@ pixi run index-nifti Totalsegmentator --no-spotcheck
 
 `pixi install` creates the environment. `pixi run test` runs the test suite. The third command rebuilds the TotalSegmentator index from its config and skips the six-file spot check.
 
+## Documentation site
+
+The pages in `docs/`, the agent skills and this README are also built into a documentation site with [MkDocs Material](https://squidfunk.github.io/mkdocs-material/) (`mkdocs.yml`). It renders the workflow diagrams and hosts the interactive workflow page.
+
+```bash
+pixi run -e docs docs-serve   # preview at http://127.0.0.1:8000
+pixi run -e docs docs-build   # build into site/; fails on broken links
+```
+
+`.github/workflows/docs.yml` builds it on every pull request and publishes it to GitHub Pages from `main`.
+
 ## Repository layout
 
 - `src/` — the `imgindex` package: shared schema and Parquet writer, NIfTI indexer, TCIA indexer.
 - `tests/` — the test suite.
-- `collections/` — one `collection.yaml` per NIfTI collection.
+- `collections/` — one `collection.yaml` per NIfTI collection, plus its `tableone.yaml`.
 - `reviews/` — the review report written for each NIfTI build.
 - `docs/` — how NIfTI collections, the TCIA crawl, releases and the index format work.
 - `docs/superpowers/` — design documents and implementation plans.
-- `skills/` — the agent skill for adding or rebuilding a NIfTI collection.
+- `skills/` — the agent skills: adding or rebuilding a NIfTI collection, and writing a collection's Table 1 ([workflow diagrams](docs/workflows.md)).
+- `tableone/` — shared Table 1 settings: the DICOM config, canonical variable names and value maps.
 - `legacy/` — the old per-collection notebooks, kept until each NIfTI collection has a config.
-- `scripts/` — the monthly TCIA update script.
+- `scripts/` — the monthly TCIA update script, and the MkDocs hook that pulls the README and skills into the site.
 - `.github/` — continuous integration.
 
 ## Licence

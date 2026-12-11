@@ -1,0 +1,57 @@
+# Shared series-level table for every DICOM collection.
+# collections/tcia/<Name>/tableone.yaml may replace, append, or drop variables.
+unit: series
+groupby: Modality
+variables:
+  - source: Manufacturer
+    as: Manufacturer
+    type: categorical
+    map: manufacturer
+    level: unit
+    optional: true
+  - source: ManufacturerModelName
+    as: ScannerModel
+    type: categorical
+    map: scanner_model
+    level: unit
+    optional: true
+  - source: SliceThickness
+    as: SliceThickness
+    type: continuous
+    nonnormal: true
+    level: unit
+    optional: true
+  - source: KVP
+    as: KVP
+    type: continuous
+    nonnormal: true
+    modalities: [CT]
+    level: unit
+    optional: true
+  - source: MagneticFieldStrength
+    as: MagneticFieldStrength
+    type: continuous
+    modalities: [MR]
+    level: unit
+    optional: true
+  - source: Radiopharmaceutical
+    as: Radiopharmaceutical
+    type: categorical
+    map: radiopharmaceutical
+    modalities: [PT]
+    level: unit
+    optional: true
+  - source: ContrastBolusAgent
+    as: Contrast
+    type: categorical
+    map: contrast
+    modalities: [CT, MR]
+    level: unit
+    optional: true
+  - source: BodyPartExamined
+    as: BodyPart
+    type: categorical
+    map: body_part
+    level: unit
+    optional: true
+exclude: {}

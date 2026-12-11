@@ -1,0 +1,152 @@
+# Acquired companies stay apart: Lorad/Hologic, Kodak/Carestream, ADAC/Philips,
+# Acuson/Siemens, Picker/Philips, Imatron/GE, Toshiba/Canon, Hitachi/Fujifilm Healthcare.
+# Fuji Photo Film and FUJIFILM Corporation are one company (renamed in 2006).
+# FUJIFILM Healthcare Corporation is the former Hitachi imaging business.
+# GE Healthcare Surgery stays apart from GE Healthcare. Canon Inc. stays apart
+# from Canon Medical Systems. TOSHIBA_MEC is Toshiba's medical company.
+# SIEMENS NM and Siemens Molecular Imaging are Siemens imaging, not a separate vendor.
+# A value that names MIM, MIMvista, or a DICOM toolkit is Software: the object
+# was written by that software. VICTRE is the FDA virtual-trial simulator.
+# 0000000, unkown, and Unknown manufacturer are placeholders.
+description: "Scanner manufacturer. Spelling variants of one imaging business are collapsed. Acquired companies stay separate. Software and toolkits are Software. Placeholders are Unknown."
+values:
+  "GE Healthcare":
+    - "GE MEDICAL SYSTEMS"
+    - "GE HEALTHCARE"
+    - "GE Healthcare"
+    - "ge"
+    - "\"GE Healthcare\""
+    - "GEMS"
+    - "GE_MEDICAL_SYSTEMS"
+    - "GE MEDICAL SYSTEMS, NUCLEAR"
+  "Siemens":
+    - "SIEMENS"
+    - "siemens"
+    - "Siemens"
+    - "Siemens Healthineers"
+    - "Siemens HealthCare GmbH"
+    - "SIEMENS NM"
+    - "Siemens Molecular Imaging"
+  "Hologic":
+    - "HOLOGIC, Inc."
+  "Philips":
+    - "Philips Medical Systems"
+    - "Philips"
+    - "Philips Healthcare"
+    - "philips"
+    - "Philips Medical Systems, Inc."
+  "Carestream":
+    - "CARESTREAM HEALTH"
+    - "Carestream"
+    - "Carestream Health"
+    - "CARESTREAM"
+  "Software":
+    - "VICTRE"
+    - "Confirma Inc."
+    - "PixelMed"
+    - "CMS, Inc."
+    - "Varian Medical Systems / MIM Software"
+    - "GE MEDICAL SYSTEMS / MIM Software"
+    - "ELEKTA / MIM Software"
+    - "Merge Healthcare"
+    - "Philips / MIM Software"
+    - "GE MEDICAL SYSTEMS / MIMvista"
+    - "https://github.com/QIICR/Slicer-SUVFactorCalculator"
+    - "Philips Medical Systems / MIMvista"
+    - "https://github.com/mirabelarusu/RadPathFusionLung"
+    - "Philips Medical Systems / MIM Software"
+    - "SIEMENS / MIM Software"
+    - "Riverain Technologies"
+    - "Vital Images, Inc"
+    - "Vital Images, Inc."
+    - "Philips / MIMvista"
+    - "DeJarnette Research Systems"
+    - "Imaging Biometrics LLC"
+    - "McKesson Medical Imaging Group"
+    - "SIEMENS / MIMvista"
+    - "CTI / MIMvista"
+    - "Agfa HealthCare Informatics"
+    - "Plastimatch"
+    - "UIH / MIM Software"
+    - "VisualPACS_OT"
+  "Varian":
+    - "Varian Imaging Laboratories, Switzerland"
+    - "Varian Medical Systems"
+  "Toshiba":
+    - "TOSHIBA"
+    - "TOSHIBA_MEC"
+  "Eigen":
+    - "Eigen"
+  "ADAC":
+    - "ADAC"
+  "Unknown":
+    - "Unknown manufacturer"
+    - "unkown"
+    - "0000000"
+    # Placeholder cells, not a vendor. PANORAMA scanner "0"; TotalSegmentator "not available".
+    - "0"
+    - "not available"
+  "ViewRay":
+    - "viewray, inc."
+  "Agfa":
+    - "Agfa"
+  "BNI Translational BioImaging":
+    - "BNI Translational BioImaging"
+  "CPS":
+    - "CPS"
+  "Hitachi":
+    - "Hitachi, Ltd."
+    - "Hitachi Medical Corporation"
+  "Canon Medical Systems":
+    - "Canon Medical Systems"
+  "Fujifilm":
+    - "FUJIFILM Corporation"
+    - "FUJI PHOTO FILM Co., ltd."
+  "Lorad":
+    - "LORAD"
+    - "Lorad, A Hologic Company"
+  "Stanford University":
+    - "Stanford University"
+  "Picker":
+    - "PICKER International, Inc."
+  "Kodak":
+    - "KODAK"
+  "Oehm und Rehbein":
+    - "Oehm und Rehbein GmbH"
+  "Samsung":
+    - "Samsung Electronics"
+  "Imatron":
+    - "Imatron"
+  "NMS":
+    - "NMS"
+  "Fujifilm Healthcare":
+    - "FUJIFILM Healthcare Corporation"
+  "WDM":
+    - "WDM"
+  "Konica Minolta":
+    - "KONICA MINOLTA"
+  "UIH":
+    - "UIH"
+  "Barco":
+    - "Barco"
+  "CTI":
+    - "CTI"
+  "Canon":
+    - "Canon Inc."
+  "Direct Radiography":
+    - "DIRECT RADIOGRAPHY CORP"
+  "GE Healthcare Surgery":
+    - "GE Healthcare Surgery"
+  "Neusoft Medical Systems":
+    - "Neusoft Medical Systems"
+  "PNMS":
+    - "PNMS"
+  "ACUSON":
+    - "ACUSON"
+  "Bayer":
+    - "Bayer HealthCare LLC"
+  "Lumisys":
+    - "LUMISYS"
+  "MGH 3D RAD CAD X Lab":
+    - "MGH 3D RAD CAD X Lab"
+unmapped: error

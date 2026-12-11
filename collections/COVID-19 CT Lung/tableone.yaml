@@ -1,0 +1,17 @@
+# Twenty CT volumes. The release has no clinical table. Case names encode
+# coronacases versus radiopaedia, but that is not a column.
+collection: COVID-19 CT Lung
+unit: image
+variables:
+  - source: Modality
+    as: Modality
+    type: categorical
+    level: unit
+exclude:
+  SampleID: identifier
+  file_type: index
+  filepath: path
+  BodyPartExamined: constant
+  ROINames: empty
+  Category: index
+  Licence: index

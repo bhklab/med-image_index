@@ -1,0 +1,11 @@
+/* The long left-to-right workflows are drawn at a fixed width inside a box
+   that scrolls sideways, instead of being shrunk to the column width.
+   (Material draws Mermaid in a shadow DOM, so the size is set on the host.) */
+.md-typeset .diagram-scroll {
+  overflow-x: auto;
+  padding-bottom: 0.5rem;
+}
+.md-typeset .diagram-scroll .mermaid {
+  width: 2000px;
+  max-width: none;
+}

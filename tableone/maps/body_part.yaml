@@ -1,0 +1,159 @@
+# Labels are DICOM PS3.16 Annex L defined terms.
+# THORAX is itself a defined term for chest. Lookup is case-insensitive, so
+# Thorax and THORAX cannot take different labels; both map to CHEST.
+# PORT CHEST and PORT ABDOMEN keep the anatomy and drop the portable technique.
+# CAP is chest, abdomen, and pelvis. NECK TO PELVIS is NECKCHESTABDPELV.
+# J BRZUSZNA is Polish "jama brzuszna" (abdominal cavity).
+# BrainTumour and Hippocampus are brain examinations.
+# OROPHARYNX is not a defined term; the pharynx term is PHARYNX.
+# HepaticVessel, protocol strings, FUSION, and OTHER stay unmapped.
+description: "Body part examined. Labels are DICOM Body Part Examined defined terms (PS3.16 Annex L). Spelling variants and unambiguous combined regions are collapsed. Protocol strings are left unmapped."
+values:
+  "BREAST":
+    - "BREAST"
+    - "Left Breast"
+    - "Right Breast"
+  "ABDOMEN":
+    - "ABDOMEN"
+    - "Abdomen"
+    - "PORT ABDOMEN"
+    - "J BRZUSZNA"
+    - "J brzuszna"
+    - "ABD"
+  "CHEST":
+    - "CHEST"
+    - "PORT CHEST"
+    - "THORAX"
+    - "CHEST NO GRID"
+    - "Thorax"
+  "PROSTATE":
+    - "PROSTATE"
+    - "Prostate"
+  "LUNG":
+    - "LUNG"
+    - "Lung"
+    - "LUNGS"
+  "LIVER":
+    - "LIVER"
+    - "Liver"
+  "COLON":
+    - "COLON"
+    - "Colon"
+  "KIDNEY":
+    - "KIDNEY"
+    - "Kidney"
+  "PELVIS":
+    - "PELVIS"
+    - "Pelvis"
+  "WHOLEBODY":
+    - "Full Body"
+    - "WHOLEBODY"
+  "HEAD":
+    - "HEAD"
+  "BRAIN":
+    - "BrainTumour"
+    - "Hippocampus"
+    - "BRAIN"
+  "CHESTABDPELVIS":
+    - "CHESTABDPELVIS"
+    - "CHEST_TO_PELVIS"
+    - "CHEST ABD PELVIS"
+    - "CAP"
+  "BLADDER":
+    - "BLADDER"
+  "OVARY":
+    - "OVARY"
+  "UTERUS":
+    - "UTERUS"
+  "HEADNECK":
+    - "HEAD_NECK"
+    - "HEADNECK"
+  "PANCREAS":
+    - "Pancreas"
+    - "PANCREAS"
+  "TSPINE":
+    - "TSPINE"
+  "EXTREMITY":
+    - "EXTREMITY"
+  "PHANTOM":
+    - "PHANTOM"
+    - "Phantom"
+  "CHESTABDOMEN":
+    - "CHESTABDOMEN"
+    - "CHEST/ABD"
+    - "THORAXABD"
+  "CERVIX":
+    - "CERVIX"
+  "PHARYNX":
+    - "OROPHARYNX"
+  "STOMACH":
+    - "STOMACH"
+  "ABDOMENPELVIS":
+    - "ABDOMENPELVIS"
+    - "ABD PEL"
+    - "ABD PELV"
+    - "ABDOMEN_PELVIS C"
+  "SKULL":
+    - "SKULL"
+  "JAW":
+    - "JAW"
+  "ESOPHAGUS":
+    - "ESOPHAGUS"
+  "CSPINE":
+    - "CSPINE"
+    - "CERVICAL_SPINE"
+  "LSPINE":
+    - "LSPINE"
+  "NECK":
+    - "NECK"
+  "MEDIASTINUM":
+    - "MEDIASTINUM"
+  "ADRENAL":
+    - "ADRENAL"
+  "SPINE":
+    - "SPINE"
+  "SPLEEN":
+    - "Spleen"
+  "NECKCHESTABDPELV":
+    - "NECKCHESTABDPELV"
+    - "NECK TO PELVIS"
+  "HEART":
+    - "Heart"
+    - "HEART"
+  "RECTUM":
+    - "RECTUM"
+  "TLSPINE":
+    - "TLSPINE"
+  "THYROID":
+    - "THYROID"
+  "LEG":
+    - "LEG"
+  "HIP":
+    - "HIP"
+  "NECKCHESTABDOMEN":
+    - "NECKCHESTABDOMEN"
+  "ANKLE":
+    - "ANKLE"
+  "FEMORALA":
+    - "FEMORALA"
+  "IAC":
+    - "IAC"
+  "NECKCHEST":
+    - "NECKCHEST"
+  "FOOT":
+    - "FOOT"
+  "LSSPINE":
+    - "LUMBO-SACRAL SPI"
+  "KNEE":
+    - "KNEE"
+  "SHOULDER":
+    - "SHOULDER"
+  "EAR":
+    - "EAR"
+  "CTSPINE":
+    - "CTSPINE"
+  "ELBOW":
+    - "ELBOW"
+  "FEMUR":
+    - "FEMUR"
+unmapped: other

@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>med-image_index · agent workflows</title>
+<!--
+  Interactive version of docs/workflows.md. Self-contained: no external scripts or fonts.
+  The skills are the source of truth. When a skill or a pixi task changes, update
+  the WORKFLOWS / COMMANDS data below and the Mermaid diagrams in workflows.md together.
+-->
+<style>
+  :root {
+    --bg: #fbfbf9; --panel: #ffffff; --ink: #1c1d1f; --muted: #5d6168; --line: #d9dbde;
+    --lane: #f3f3ef;
+    --agent: #2f5fd0; --agent-bg: #e8eefc;
+    --code: #4b5058; --code-bg: #eceef1;
+    --person: #1f7a46; --person-bg: #e3f4ea;
+    --files: #94610b; --files-bg: #fbf1dc;
+    --stop: #b42318; --stop-bg: #fde8e6;
+    --danger: #b42318;
+    --edge: #8b9099; --loop: #b7791f;
+    --mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+    --sans: -apple-system, "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141518; --panel: #1c1e22; --ink: #e9eaec; --muted: #a2a7af; --line: #33363c;
+      --lane: #191b1f;
+      --agent: #8fb0ff; --agent-bg: #1d2742;
+      --code: #c3c8d0; --code-bg: #2a2d33;
+      --person: #7fd4a1; --person-bg: #17321f;
+      --files: #f0c46e; --files-bg: #36290f;
+      --stop: #ff9a8f; --stop-bg: #3d1a17;
+      --danger: #ff9a8f;
+      --edge: #6c727c; --loop: #e0a84a;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--sans); }
+  header { padding: 28px 32px 8px; max-width: 1400px; }
+  h1 { font-size: 22px; margin: 0 0 6px; letter-spacing: -0.01em; }
+  header p { margin: 0; color: var(--muted); max-width: 820px; }
+  code, .mono { font-family: var(--mono); font-size: 0.88em; }
+
+  nav { display: flex; gap: 6px; padding: 18px 32px 0; flex-wrap: wrap; }
+  nav button, .seg button {
+    font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+    padding: 7px 14px; border-radius: 8px; cursor: pointer;
+  }
+  nav button[aria-selected="true"], .seg button[aria-pressed="true"] {
+    background: var(--ink); color: var(--bg); border-color: var(--ink);
+  }
+  nav button:focus-visible, .seg button:focus-visible, .node:focus-visible, .chip:focus-visible {
+    outline: 2px solid var(--agent); outline-offset: 2px;
+  }
+
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; padding: 14px 32px 0; color: var(--muted); font-size: 13px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .sw { width: 12px; height: 12px; border-radius: 3px; border: 1.5px solid; display: inline-block; }
+  .sw.loop { border: 0; border-top: 2px dashed var(--loop); border-radius: 0; height: 0; width: 18px; }
+
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 0; align-items: start; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+
+  .stage { padding: 12px 0 24px 32px; min-width: 0; }
+  .toolbar { display: flex; align-items: center; gap: 12px; margin: 6px 0 10px; min-height: 36px; }
+  .toolbar .hint { color: var(--muted); font-size: 13px; }
+  .seg { display: inline-flex; gap: 4px; }
+  .scroller { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+  .board { position: relative; display: grid; min-width: 100%; }
+  .lane-label {
+    position: sticky; left: 0; z-index: 3; background: var(--panel);
+    display: flex; align-items: center; padding: 0 14px; font-size: 12px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted);
+    border-right: 1px solid var(--line);
+  }
+  .lane-bg { background: var(--lane); border-top: 1px solid var(--line); }
+  .lane-bg.first { border-top: 0; }
+  .band { pointer-events: none; }
+  svg.edges { position: absolute; inset: 0; pointer-events: none; z-index: 1; overflow: visible; }
+  .edge { fill: none; stroke: var(--edge); stroke-width: 1.6; }
+  .edge.loop { stroke: var(--loop); stroke-dasharray: 6 5; }
+  .edge.stopline { stroke: var(--stop); stroke-dasharray: 3 4; }
+  .elabel { font: 600 11px var(--sans); fill: var(--muted); }
+  .elabel-bg { fill: var(--panel); }
+
+  .cell { position: relative; z-index: 2; display: flex; align-items: center; justify-content: center; padding: 10px 14px; }
+  .node {
+    width: 154px; min-height: 58px; overflow-wrap: break-word; border-radius: 10px; border: 1.5px solid; padding: 8px 10px;
+    font: 13px/1.35 var(--sans); text-align: left; cursor: pointer; color: var(--ink);
+    display: flex; flex-direction: column; gap: 3px; transition: transform .12s ease, box-shadow .12s ease;
+  }
+  .node:hover { transform: translateY(-1px); box-shadow: 0 4px 14px rgb(0 0 0 / 0.08); }
+  .node.selected { box-shadow: 0 0 0 3px color-mix(in srgb, var(--agent) 35%, transparent); }
+  .node .k { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; opacity: .8; }
+  .node .c { font-family: var(--mono); font-size: 11.5px; word-break: break-word; }
+  .node.agent { background: var(--agent-bg); border-color: var(--agent); }
+  .node.agent .k { color: var(--agent); }
+  .node.code { background: var(--code-bg); border-color: var(--code); }
+  .node.code .k { color: var(--code); }
+  .node.person { background: var(--person-bg); border-color: var(--person); border-radius: 999px; text-align: center; align-items: center; justify-content: center; }
+  .node.person .k { color: var(--person); }
+  .node.files { background: var(--files-bg); border-color: var(--files); border-style: dashed; }
+  .node.files .k { color: var(--files); }
+  .node.stop { background: var(--stop-bg); border-color: var(--stop); border-radius: 999px; text-align: center; align-items: center; }
+  .node.stop .k { color: var(--stop); }
+  .node.decision { background: var(--panel); border-color: var(--agent); border-width: 2px; border-radius: 4px 18px 4px 18px; }
+  .node.decision .k { color: var(--agent); }
+  .node .n { display: inline-block; min-width: 18px; font-weight: 700; }
+
+  aside {
+    position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto;
+    padding: 12px 32px 32px 20px;
+  }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 18px 14px; }
+  .card h2 { font-size: 16px; margin: 4px 0 8px; line-height: 1.3; }
+  .card .who { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; }
+  .card p { margin: 0 0 10px; }
+  .card dl { margin: 10px 0 0; display: grid; grid-template-columns: 86px 1fr; gap: 6px 10px; font-size: 13.5px; }
+  .card dt { color: var(--muted); }
+  .card dd { margin: 0; }
+  .card pre {
+    margin: 8px 0 10px; padding: 10px 12px; background: var(--code-bg); border-radius: 8px;
+    font: 12.5px/1.45 var(--mono); white-space: pre-wrap; word-break: break-word;
+  }
+  .card ul { margin: 4px 0 10px; padding-left: 18px; }
+  .card li { margin: 2px 0; }
+  .warn { color: var(--danger); font-weight: 600; }
+  .net-yes { color: var(--files); font-weight: 600; }
+  .empty { color: var(--muted); }
+
+  section.never { padding: 0 32px 28px; max-width: 1400px; }
+  section.never h3 { font-size: 14px; margin: 18px 0 8px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    font: 12.5px var(--mono); border: 1.5px solid var(--danger); color: var(--danger);
+    background: var(--stop-bg); border-radius: 999px; padding: 4px 12px; cursor: pointer;
+  }
+  .chip.ok { border-color: var(--code); color: var(--ink); background: var(--code-bg); }
+  footer { padding: 0 32px 32px; color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Agent workflows</h1>
+  <p>Two agent skills do the per-collection work in this repository: indexing a NIfTI collection, and writing its Table&nbsp;1. Each workflow reads left to right; rows show who does a step. Dashed orange lines go back to an earlier step. Click any step for what it does.</p>
+</header>
+
+<nav role="tablist" aria-label="Workflow">
+  <button role="tab" data-tab="overview">How they fit together</button>
+  <button role="tab" data-tab="index">Index a NIfTI collection</button>
+  <button role="tab" data-tab="tableone">Make a Table 1</button>
+</nav>
+
+<div class="legend" aria-hidden="true">
+  <span><i class="sw" style="background:var(--person-bg);border-color:var(--person)"></i>Person</span>
+  <span><i class="sw" style="background:var(--agent-bg);border-color:var(--agent)"></i>Agent</span>
+  <span><i class="sw" style="background:var(--panel);border-color:var(--agent);border-radius:2px 6px"></i>Agent decision</span>
+  <span><i class="sw" style="background:var(--code-bg);border-color:var(--code)"></i><code>pixi run</code> command</span>
+  <span><i class="sw" style="background:var(--files-bg);border-color:var(--files);border-style:dashed"></i>Files written</span>
+  <span><i class="sw" style="background:var(--stop-bg);border-color:var(--stop)"></i>Stop and report</span>
+  <span><i class="sw loop"></i>Back to an earlier step</span>
+</div>
+
+<main>
+  <div class="stage">
+    <div class="toolbar" id="toolbar"></div>
+    <div class="scroller"><div class="board" id="board"></div></div>
+  </div>
+  <aside><div class="card" id="detail" aria-live="polite"></div></aside>
+</main>
+
+<section class="never">
+  <h3>Commands agents never run</h3>
+  <div class="chips" id="never"></div>
+  <h3>Checks</h3>
+  <div class="chips" id="checks"></div>
+</section>
+
+<footer>Source of truth: <code>skills/index-nifti-collection/SKILL.md</code>, <code>skills/table-one/SKILL.md</code> and <code>pixi.toml</code>. The same workflows as Mermaid diagrams, plus a command table: <code>docs/workflows.md</code>.</footer>
+
+<script>
+// ---------------------------------------------------------------------------
+// Commands. One entry per pixi invocation shown on the boards.
+// ---------------------------------------------------------------------------
+const COMMANDS = {
+  "index-list": {
+    cmd: "pixi run index-nifti <Name> --no-spotcheck",
+    what: "First run. Lists the source's files remotely and caches the listing. The build step after it may fail; that's expected before the patterns are written.",
+    detail: "Zip tables of contents are read with HTTP range requests; Hugging Face repos through the API; tar archives are streamed in full to list them (slow, so list the smallest archive first). Later runs reuse the cached listing.",
+    reads: "collections/<Name>/collection.yaml",
+    writes: "build/<Name>/members.txt (one file id per line)",
+    network: "Lists the source. Images are never downloaded.",
+  },
+  "index-build": {
+    cmd: "pixi run index-nifti <Name> --no-spotcheck",
+    what: "Matches the cached listing to the patterns, joins the metadata table, builds the rows, validates them against the index format, writes the index and a review report.",
+    detail: "The report covers unmatched files, scans without masks and masks without scans, mask counts, the metadata join, and a comparison with the published collection when one exists. Add --relist only when the source changed.",
+    reads: "collections/<Name>/collection.yaml, build/<Name>/members.txt, the published collection (for the comparison)",
+    writes: "indexed_datasets/<Name>/ (Parquet, source.json, provenance.json), reviews/<Name>.md, build/<Name>/",
+    network: "Fetches only small files the config names (a metadata CSV, dataset.json).",
+  },
+  "index-spot": {
+    cmd: "pixi run index-nifti <Name>",
+    what: "The same build, plus the spot check: downloads three scans and three masks and reads their headers.",
+    detail: "All six must be ok. A file SimpleITK rejects for a slightly non-orthonormal header but nibabel reads is an accepted pass; say so in the final message.",
+    reads: "as the build",
+    writes: "as the build, plus the six spot-check files under build/<Name>/",
+    network: "Downloads the six spot-check files.",
+  },
+  "t1-profile": {
+    cmd: "pixi run tableone-profile <Name>",
+    what: "Loads the collection, drops mask rows, reduces it to one row per image (and a patient table when there is a PatientID), profiles every column and writes a first-guess config.",
+    detail: "The profile has each column's type, missing %, distinct count, top 20 values and a hint (identifier, date, constant, free text). The draft uses jarvais infer_types when the tableone environment is installed, otherwise a simple rule. It never invents value maps.",
+    reads: "indexed_datasets/<Name>/",
+    writes: "build/<Name>/tableone/profile.json, draft.yaml",
+    network: "No.",
+  },
+  "t1-build": {
+    cmd: "pixi run tableone <Name>",
+    what: "Builds the table: parses values, applies the value maps, folds categories past 30 into Other, and runs TableOne for a patient section and a unit section.",
+    detail: "Config: collections/<Name>/tableone.yaml. A strict map meeting a value it doesn't cover fails the build and lists the value in unmapped.txt (unless --allow-unmapped). Empty variables are left out with a warning.",
+    reads: "indexed_datasets/<Name>/, collections/<Name>/tableone.yaml, tableone/maps/*.yaml, tableone/variables.yaml",
+    writes: "build/<Name>/tableone/tableone.md, .html, tableone_patients.csv, tableone_units.csv, unmapped.txt when needed",
+    network: "No.",
+  },
+  "t1-values": {
+    cmd: "pixi run tableone-values <Column> <Name> --map <m>",
+    what: "Counts every distinct spelling of one column and shows what each maps to. An empty maps_to cell is a spelling the map doesn't cover.",
+    detail: "This is the evidence for a map entry: an entry must be a spelling that occurs here.",
+    reads: "the index, tableone/maps/<m>.yaml",
+    writes: "build/tableone/values/<Column>.tsv",
+    network: "No.",
+  },
+  "t1-dicom-all": {
+    cmd: "pixi run tableone --all --published --allow-unmapped",
+    what: "Builds a table for every DICOM collection from the shared config, collecting every value the strict maps don't cover instead of stopping.",
+    detail: "Config: tableone/dicom.yaml (series grouped by modality: manufacturer, scanner model, slice thickness, KVP for CT, field strength for MR, radiopharmaceutical for PT, contrast, body part), merged with collections/tcia/<Name>/tableone.yaml when one exists.",
+    reads: "the published index (~/.local/share/med-imagenet/indexed_datasets or $IMGNET_INDEX_DIR), tableone/dicom.yaml, tableone/maps/*.yaml",
+    writes: "build/<Name>/tableone/* for each collection, build/tableone/unmapped.tsv",
+    network: "No. Reads the local copy of the published index.",
+  },
+  "t1-dicom-values": {
+    cmd: "pixi run tableone-values <Column> --all --published --map <m>",
+    what: "Counts every spelling of a shared column (Manufacturer, ContrastBolusAgent, BodyPartExamined, ...) across all DICOM collections, with what each maps to.",
+    detail: "Maps with unmapped: keep or other don't list misses in unmapped.tsv, so review them from this file.",
+    reads: "the published index, tableone/maps/<m>.yaml",
+    writes: "build/tableone/values/<Column>.tsv",
+    network: "No.",
+  },
+  "t1-dicom-strict": {
+    cmd: "pixi run tableone --all --published",
+    what: "Rebuilds every DICOM table with strict maps. Any value a strict map doesn't cover fails that collection.",
+    detail: "Once a map covers every value in the index, switch it from keep to error so a new spelling fails here instead of appearing raw.",
+    reads: "as the --allow-unmapped run",
+    writes: "build/<Name>/tableone/* for each collection",
+    network: "No.",
+  },
+};
+
+const NEVER = [
+  { cmd: "pixi run index-tcia --since dd/mm/yyyy", what: "Fetches DICOM tags (CT, MR, PT) or downloads series (other modalities) from NBIA, crawls them and writes the TCIA index to data/tcia/index/.", safe: "pixi run index-tcia --since dd/mm/yyyy --dry-run only prints the new and updated collections." },
+  { cmd: "pixi run release --confirm", what: "Publishes: creates a branch and uploads the TCIA index to the Hugging Face dataset bhklab2026/med-image-index as a pull request.", safe: "pixi run release (no flag) is a dry run that prints the plan." },
+  { cmd: "scripts/monthly_tcia_update.sh", what: "Runs index-tcia for the last month and then release --confirm.", safe: "Maintainers run it." },
+  { cmd: "Any upload or PR to the Hugging Face index", what: "Built indexes stay local in indexed_datasets/. Publishing is a separate, reviewed step a person takes.", safe: "" },
+];
+const CHECKS = [
+  { cmd: "pixi run test", what: "Runs the test suite (pytest tests) on small synthetic fixtures. Run before starting." },
+  { cmd: "pixi run lint", what: "ruff check and ruff format --check on src and tests." },
+  { cmd: "pixi run validate [Name ...]", what: "Checks local Parquet indexes against the index format: required columns, modality codes, unique ids, mask rows. Reads indexed_datasets/, writes nothing." },
+  { cmd: "pixi run compare <Name>", what: "Compares a local collection with its published copy: rows by modality, samples, file paths, files whose modality changed. Writes nothing." },
+];
+
+// ---------------------------------------------------------------------------
+// Boards. Each node sits at a column and a lane. Edges: [from, to, label, kind]
+// kind: "fwd" (default), "loop" (back to an earlier step), "stop".
+// ---------------------------------------------------------------------------
+const LANES = ["person", "agent", "code", "files"];
+const LANE_NAMES = { person: "Person", agent: "Agent", code: "Code", files: "Files" };
+
+const BOARDS = {
+  overview: {
+    title: "How they fit together",
+    nodes: [
+      { id: "src", col: 1, lane: "files", type: "files", k: "Source", t: "Public host: Zenodo, Hugging Face, HTTP, Dropbox, S3, GitHub",
+        info: { p: "Where a NIfTI collection lives. It's read remotely: only small metadata files and six spot-check files are ever downloaded." } },
+      { id: "idx", col: 2, lane: "agent", type: "agent", k: "Skill", t: "index-nifti-collection",
+        info: { p: "Writes collections/<Name>/collection.yaml and runs the indexer until its review report is clean. Open the \"Index a NIfTI collection\" tab for the steps.", file: "skills/index-nifti-collection/SKILL.md" }, go: "index" },
+      { id: "local", col: 3, lane: "files", type: "files", k: "Local index", t: "indexed_datasets/<Name>/",
+        info: { p: "Parquet rows, source.json and provenance.json for each NIfTI build. Git-ignored; reviewed locally." } },
+      { id: "nbia", col: 3, lane: "person", type: "person", k: "Maintainer", t: "Monthly TCIA crawl",
+        info: { p: "A maintainer runs pixi run index-tcia, which crawls NBIA and writes data/tcia/index/. Agents only ever run it with --dry-run." } },
+      { id: "rel", col: 4, lane: "person", type: "person", k: "Person", t: "Reviews, then releases",
+        info: { p: "Releasing is a separate step a person takes: pixi run release --confirm uploads the index to Hugging Face as a pull request. Agents never run it.", file: "docs/releasing.md" } },
+      { id: "pub", col: 5, lane: "files", type: "files", k: "Published index", t: "bhklab2026/med-image-index",
+        info: { p: "The Hugging Face dataset the imgnet client reads. A local copy lives in ~/.local/share/med-imagenet/indexed_datasets (or $IMGNET_INDEX_DIR); --published reads that copy." } },
+      { id: "t1", col: 6, lane: "agent", type: "agent", k: "Skill", t: "table-one",
+        info: { p: "Writes the Table 1 for a collection: NIfTI collections from the local builds, DICOM collections from the published index. Open the \"Make a Table 1\" tab for the steps.", file: "skills/table-one/SKILL.md" }, go: "tableone" },
+      { id: "out", col: 7, lane: "files", type: "files", k: "Tables", t: "build/<Name>/tableone/",
+        info: { p: "tableone.md, tableone.html and CSVs per collection. build/ is git-ignored and not released." } },
+      { id: "rev", col: 8, lane: "person", type: "person", k: "Person", t: "Reviews the tables",
+        info: { p: "A person reads tableone.md for each collection, using the skill's review checklist." } },
+    ],
+    edges: [["src","idx"],["idx","local"],["local","rel"],["nbia","rel"],["rel","pub"],["local","t1","NIfTI"],["pub","t1","DICOM"],["t1","out"],["out","rev"]],
+  },
+
+  index: {
+    title: "Index a NIfTI collection",
+    nodes: [
+      { id: "ask", col: 1, lane: "person", type: "person", k: "Person", t: "Asks to index or re-index a collection",
+        info: { p: "Starts the index-nifti-collection skill.", file: "skills/index-nifti-collection/SKILL.md" } },
+      { id: "id", col: 2, lane: "agent", type: "agent", k: "Step 1", t: "Identify the source",
+        info: { p: "From the landing page or DOI, record:", list: ["where the files are, at a fixed version (a version-specific Zenodo record, a Hugging Face commit SHA, a pinned URL)", "the licence: SPDX id, evidence URL, today's date", "the citation DOI and homepage", "modality, body part as the source states it, mask and label layout", "category: human, phantom, animal or synthetic"], rule: "Never guess a licence or a version. No licence found: spdx: null with a note on where you looked." } },
+      { id: "cfg1", col: 3, lane: "agent", type: "agent", k: "Step 2", t: "Write a first collection.yaml",
+        info: { p: "Source, licence and a best guess at the patterns. When re-indexing, reuse the collection's exact name." } },
+      { id: "yaml", col: 3, lane: "files", type: "files", k: "Config", t: "collections/<Name>/collection.yaml",
+        info: { p: "The only file the agent writes for indexing. Committed." } },
+      { id: "list", col: 4, lane: "code", type: "code", k: "Command", c: "index-nifti --no-spotcheck", cmdKey: "index-list" },
+      { id: "members", col: 4, lane: "files", type: "files", k: "Listing", t: "build/<Name>/members.txt",
+        info: { p: "The cached remote listing. Read it to learn the layout: line count, metadata files, path shapes." } },
+      { id: "listok", col: 5, lane: "agent", type: "decision", k: "Decision", t: "Did the listing succeed?",
+        info: { p: "A dropped connection loses a tar listing. Retry once.", rule: "After one failed retry, stop and report what failed. Don't keep retrying." } },
+      { id: "stop1", col: 5, lane: "person", type: "stop", k: "Stop", t: "Report what failed",
+        info: { p: "The listing failed twice. The agent stops and reports to a person." } },
+      { id: "pat", col: 6, lane: "agent", type: "agent", k: "Step 3", t: "Write patterns and mappings",
+        info: { p: "patterns, modality, body_part, roi_names, metadata (when the source ships a per-case table), patient_id.", list: ["Patterns match the whole file id in members.txt, in the form with the archive stem.", "body_part is a DICOM Body Part Examined defined term, or null for multi-region collections.", "patient_id only with evidence: the docs call it a patient id, or its distinct count matches the source's patient count.", "Don't keep source columns named Category or Licence."] } },
+      { id: "build", col: 7, lane: "code", type: "code", k: "Command", c: "index-nifti --no-spotcheck", cmdKey: "index-build" },
+      { id: "out", col: 7, lane: "files", type: "files", k: "Index + report", t: "indexed_datasets/<Name>/, reviews/<Name>.md",
+        info: { p: "The local index (git-ignored) and the review report (committed)." } },
+      { id: "clean", col: 8, lane: "agent", type: "decision", k: "Step 4", t: "Is the report clean?",
+        info: { p: "Work through reviews/<Name>.md:", list: ["every unmatched NIfTI file fixed by a pattern or excluded with a reason", "scans without masks and masks without scans explained (unlabelled test scans stay as scans)", "unusual mask counts checked by hand in members.txt", "metadata join: unmatched keys usually mean join.extract or the key column is wrong", "every difference from the published collection explained"], rule: "Don't edit src/imgindex/ to make a collection pass, and don't hand-edit indexed_datasets/, reviews/ or build/." } },
+      { id: "stop2", col: 8, lane: "person", type: "stop", k: "Stop", t: "Report what the indexer is missing",
+        info: { p: "When the config can't express what the dataset needs, the agent stops and reports what's missing instead of changing indexer code." } },
+      { id: "spot", col: 9, lane: "code", type: "code", k: "Command", c: "index-nifti (with spot check)", cmdKey: "index-spot" },
+      { id: "spotok", col: 10, lane: "agent", type: "decision", k: "Decision", t: "Are all six spot-check files ok?",
+        info: { p: "Three scans and three masks must read cleanly. A nibabel-only read of a slightly non-orthonormal header counts as ok." } },
+      { id: "hand", col: 11, lane: "agent", type: "agent", k: "Step 5", t: "Commit config + report; final message",
+        info: { p: "Commit collection.yaml and reviews/<Name>.md on a branch. Open a PR only when asked. Never commit indexed_datasets/ or build/. Report:", list: ["source, pinned version, licence with its evidence URL", "rows by modality, samples, unmatched and excluded counts", "anything unresolved, and every judgement call"] } },
+      { id: "decide", col: 12, lane: "person", type: "person", k: "Person", t: "Reviews and decides whether to release",
+        info: { p: "Releasing is never part of the skill." } },
+    ],
+    edges: [
+      ["ask","id"],["id","cfg1"],["cfg1","yaml"],["cfg1","list"],["list","members"],["list","listok"],
+      ["listok","pat","yes"],["listok","stop1","fails twice","stop"],
+      ["pat","build"],["build","out"],["build","clean"],
+      ["clean","spot","yes"],["clean","pat","no: fix config","loop"],["clean","stop2","can't express","stop"],
+      ["spot","spotok"],["spotok","hand","yes"],["spotok","pat","no","loop"],["hand","decide"],
+    ],
+  },
+
+  tableone_nifti: {
+    title: "Make a Table 1 · NIfTI collection",
+    nodes: [
+      { id: "ask", col: 1, lane: "person", type: "person", k: "Person", t: "Asks for a Table 1",
+        info: { p: "Starts the table-one skill. One config per NIfTI collection.", file: "skills/table-one/SKILL.md" } },
+      { id: "prof", col: 2, lane: "code", type: "code", k: "Command", c: "tableone-profile <Name>", cmdKey: "t1-profile" },
+      { id: "pfiles", col: 2, lane: "files", type: "files", k: "Profile", t: "profile.json, draft.yaml",
+        info: { p: "In build/<Name>/tableone/. The draft is a starting point; it's never committed." } },
+      { id: "read", col: 3, lane: "agent", type: "agent", k: "Step 1", t: "Read the profile and the sources",
+        info: { p: "profile.json and draft.yaml, plus indexed_datasets/<Name>/provenance.json and source.json, and collections/<Name>/collection.yaml, whose metadata section says where each column came from." } },
+      { id: "cfg", col: 4, lane: "agent", type: "agent", k: "Steps 2–5", t: "Write tableone.yaml",
+        info: { p: "Decide the unit and choose variables:", list: ["demographics (Age, Sex, Weight) at level: patient", "acquisition (Manufacturer, ScannerModel, ContrastPhase, ...) and dataset structure (Split, Site, Task)", "clinical variables only when they describe the cohort", "parse: dicom_age for 061Y-style ages; nonnormal: true for skewed measures", "shared maps (sex, manufacturer, scanner_model) for shared variables; inline maps for codes only with a cited source", "every other column in exclude, with a reason"], rule: "as names come from tableone/variables.yaml when one fits." } },
+      { id: "yaml", col: 4, lane: "files", type: "files", k: "Config", t: "collections/<Name>/tableone.yaml",
+        info: { p: "Committed. The agent only ever writes YAML: this file, tableone/maps/*.yaml and tableone/variables.yaml." } },
+      { id: "build", col: 5, lane: "code", type: "code", k: "Command", c: "tableone <Name>", cmdKey: "t1-build" },
+      { id: "md", col: 5, lane: "files", type: "files", k: "Tables", t: "tableone.md, .html, .csv",
+        info: { p: "In build/<Name>/tableone/. Git-ignored, not released." } },
+      { id: "unm", col: 6, lane: "agent", type: "decision", k: "Step 6", t: "Any unmapped values?",
+        info: { p: "Read build/<Name>/tableone/unmapped.txt. Every line gets a map entry, or the raw value stays and is reported." } },
+      { id: "vals", col: 7, lane: "code", type: "code", k: "Command", c: "tableone-values <Column> <Name>", cmdKey: "t1-values" },
+      { id: "map", col: 8, lane: "agent", type: "agent", k: "Rule", t: "Add a map entry, with evidence",
+        info: { p: "Add the spelling to a shared map or an inline map.", rule: "Never invent a value: the spelling must occur in the values file, and a relabel needs a source (data dictionary, paper, dataset card) or must be an unambiguous spelling variant. Without one, keep the raw value and report it." } },
+      { id: "rev", col: 9, lane: "agent", type: "decision", k: "Step 7", t: "Does the review checklist pass?",
+        info: { p: "Open tableone.md:", list: ["n matches the counts header", "ages within 0–110, plausible median", "sex only Male, Female, Other, Unknown", "no category that is really a code or an id", "variables with more than 30% missing are noted", "no raw spelling next to its canonical form", "warnings understood"] } },
+      { id: "final", col: 10, lane: "agent", type: "agent", k: "Final message", t: "Report what was built and why",
+        info: { p: "Tables built (sections, variables), map entries added, decisions with their evidence (URLs or file paths), anything left unmapped or uncertain, and the paths of the md files to review." } },
+      { id: "person", col: 11, lane: "person", type: "person", k: "Person", t: "Reviews the tables",
+        info: { p: "Reads build/<Name>/tableone/tableone.md or .html." } },
+    ],
+    edges: [
+      ["ask","prof"],["prof","pfiles"],["prof","read"],["read","cfg"],["cfg","yaml"],["cfg","build"],["build","md"],["build","unm"],
+      ["unm","vals","yes"],["vals","map"],["map","build","rebuild","loop"],["unm","rev","no"],
+      ["rev","final","yes"],["rev","cfg","no","loop"],["final","person"],
+    ],
+  },
+
+  tableone_dicom: {
+    title: "Make a Table 1 · DICOM collections",
+    nodes: [
+      { id: "ask", col: 1, lane: "person", type: "person", k: "Person", t: "Asks for DICOM Table 1s",
+        info: { p: "All DICOM collections share one config, so their maps are curated together.", file: "skills/table-one/SKILL.md" } },
+      { id: "all", col: 2, lane: "code", type: "code", k: "Command", c: "tableone --all --published --allow-unmapped", cmdKey: "t1-dicom-all" },
+      { id: "unmf", col: 2, lane: "files", type: "files", k: "Misses", t: "build/tableone/unmapped.tsv",
+        info: { p: "Every value a strict map rejected, with its count and collections." } },
+      { id: "vals", col: 3, lane: "code", type: "code", k: "Command", c: "tableone-values <Column> --all --published --map <m>", cmdKey: "t1-dicom-values" },
+      { id: "valf", col: 3, lane: "files", type: "files", k: "Evidence", t: "build/tableone/values/*.tsv",
+        info: { p: "Every spelling of a shared column across the index, with what it maps to." } },
+      { id: "cur", col: 4, lane: "agent", type: "agent", k: "Step 1", t: "Curate the shared maps",
+        info: { p: "tableone/maps/manufacturer, contrast, body_part, radiopharmaceutical, scanner_model:", list: ["merge only spellings of the same thing (SIEMENS, Siemens Healthineers → Siemens)", "keep distinct companies apart, even after an acquisition (Toshiba vs Canon)", "software and toolkits (QIICR, pydicom-seg, MIM) → Software; placeholders → Unknown", "every entry is a spelling present in the values file", "switch a fully covered map from keep to error"] } },
+      { id: "maps", col: 4, lane: "files", type: "files", k: "Maps", t: "tableone/maps/*.yaml",
+        info: { p: "Shared by every collection, NIfTI included. Committed." } },
+      { id: "ovr", col: 5, lane: "agent", type: "agent", k: "Step 2 · rarely", t: "Override one collection",
+        info: { p: "collections/tcia/<Name>/tableone.yaml only when the shared config can't fit: drop a variable, replace one, or add a collection-specific one. Explain why in a YAML comment." } },
+      { id: "strict", col: 6, lane: "code", type: "code", k: "Command", c: "tableone --all --published", cmdKey: "t1-dicom-strict" },
+      { id: "md", col: 6, lane: "files", type: "files", k: "Tables", t: "build/<Name>/tableone/*",
+        info: { p: "One set of tables per collection, series grouped by modality." } },
+      { id: "unm", col: 7, lane: "agent", type: "decision", k: "Decision", t: "Any collection failing on unmapped values?",
+        info: { p: "A new spelling under a strict map fails that collection. Add it to the map with evidence, or leave it raw and report it." } },
+      { id: "rev", col: 8, lane: "agent", type: "decision", k: "Step 3", t: "Spot-check tables against the checklist",
+        info: { p: "Check a CT-heavy, an MR and a PET collection at least: manufacturer and scanner rows, contrast, radiopharmaceutical, implausible values (e.g. field strengths in gauss)." } },
+      { id: "final", col: 9, lane: "agent", type: "agent", k: "Final message", t: "Report maps changed and open questions",
+        info: { p: "Entries added per map with coverage, values left under Other, decisions with evidence, the md files to review." } },
+      { id: "person", col: 10, lane: "person", type: "person", k: "Person", t: "Reviews the tables",
+        info: { p: "Reads build/<Name>/tableone/tableone.md or .html." } },
+    ],
+    edges: [
+      ["ask","all"],["all","unmf"],["all","vals"],["vals","valf"],["vals","cur"],["cur","maps"],["cur","ovr"],["ovr","strict"],["strict","md"],["strict","unm"],
+      ["unm","cur","yes","loop"],["unm","rev","no"],["rev","cur","no","loop"],["rev","final","yes"],["final","person"],
+    ],
+  },
+};
+
+// ---------------------------------------------------------------------------
+// Rendering
+// ---------------------------------------------------------------------------
+const board = document.getElementById("board");
+const detail = document.getElementById("detail");
+const toolbar = document.getElementById("toolbar");
+const tabs = [...document.querySelectorAll("nav [role=tab]")];
+const COLW = 180, LANEH = { person: 104, band: 46, agent: 128, code: 104, files: 96 };
+let current = null, selectedId = null, t1Path = "tableone_nifti";
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+// Paths may break after a slash, never mid-name.
+const escPath = s => esc(s).replace(/\//g, "/<wbr>");
+
+function rowsFor() {
+  // person, loop band, agent, code, files. The band holds the dashed loop arcs.
+  return [["person", LANEH.person], ["band", LANEH.band], ["agent", LANEH.agent], ["code", LANEH.code], ["files", LANEH.files]];
+}
+
+function render(key) {
+  current = BOARDS[key];
+  const cols = Math.max(...current.nodes.map(n => n.col));
+  const rows = rowsFor();
+  board.innerHTML = "";
+  board.style.gridTemplateColumns = `92px repeat(${cols}, ${COLW}px) minmax(24px, 1fr)`;
+  board.style.gridTemplateRows = rows.map(r => r[1] + "px").join(" ");
+
+  rows.forEach(([lane], i) => {
+    if (lane === "band") {
+      const b = document.createElement("div");
+      b.className = "band"; b.style.gridRow = i + 1; b.style.gridColumn = `1 / span ${cols + 2}`;
+      board.appendChild(b);
+      return;
+    }
+    const bg = document.createElement("div");
+    bg.className = "lane-bg" + (i === 0 ? " first" : "");
+    bg.style.gridRow = i + 1; bg.style.gridColumn = `2 / span ${cols + 1}`;
+    board.appendChild(bg);
+    const lab = document.createElement("div");
+    lab.className = "lane-label"; lab.textContent = LANE_NAMES[lane];
+    lab.style.gridRow = i + 1; lab.style.gridColumn = 1;
+    board.appendChild(lab);
+  });
+
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.classList.add("edges");
+  svg.innerHTML = `<defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--edge)"/></marker>
+    <marker id="ahl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--loop)"/></marker>
+    <marker id="ahs" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--stop)"/></marker></defs>`;
+  board.appendChild(svg);
+
+  const rowIndex = Object.fromEntries(rows.map(([l], i) => [l, i + 1]));
+  for (const n of current.nodes) {
+    const cell = document.createElement("div");
+    cell.className = "cell";
+    cell.style.gridRow = rowIndex[n.lane];
+    cell.style.gridColumn = n.col + 1;
+    const btn = document.createElement("button");
+    btn.className = `node ${n.type}`;
+    btn.dataset.id = n.id;
+    const cmd = n.cmdKey ? COMMANDS[n.cmdKey] : null;
+    btn.innerHTML = `<span class="k">${esc(n.k)}</span>` +
+      (n.c ? `<span class="c">${esc(n.c)}</span>` : `<span>${escPath(n.t)}</span>`);
+    btn.setAttribute("aria-label", `${n.k}: ${n.t || (cmd && cmd.cmd)}`);
+    btn.addEventListener("click", () => select(n.id));
+    cell.appendChild(btn);
+    board.appendChild(cell);
+  }
+  requestAnimationFrame(() => drawEdges(svg));
+  select(current.nodes[0].id, true);
+}
+
+function center(el, root) {
+  const r = el.getBoundingClientRect(), b = root.getBoundingClientRect();
+  return { x: r.left - b.left, y: r.top - b.top, w: r.width, h: r.height };
+}
+
+function drawEdges(svg) {
+  [...svg.querySelectorAll("path.edge, g.lab")].forEach(e => e.remove());
+  const byId = Object.fromEntries(current.nodes.map(n => [n.id, n]));
+  const boardBox = board.getBoundingClientRect();
+  svg.setAttribute("width", board.scrollWidth);
+  svg.setAttribute("height", board.scrollHeight);
+  const bandRow = board.querySelector(".band");
+  const band = bandRow ? center(bandRow, board) : { y: 0, h: 40 };
+  let loopN = 0;
+
+  for (const [from, to, label, kind = "fwd"] of current.edges) {
+    const a = center(board.querySelector(`[data-id="${from}"]`), board);
+    const b = center(board.querySelector(`[data-id="${to}"]`), board);
+    const fa = byId[from], fb = byId[to];
+    let d, lx, ly;
+    // A forward edge in one row that jumps over another box in that row goes
+    // through the band instead, so it never runs through a box.
+    const blocked = kind === "fwd" && fa.lane === fb.lane && current.nodes.some(
+      n => n.lane === fa.lane && n.col > Math.min(fa.col, fb.col) && n.col < Math.max(fa.col, fb.col));
+    if (blocked) {
+      const yTop = band.y + band.h - 8;
+      const x1 = a.x + a.w / 2, x2 = b.x + b.w / 2 - 14;
+      d = `M${x1},${a.y} C${x1},${yTop} ${x1},${yTop} ${(x1 + x2) / 2},${yTop} S${x2},${yTop} ${x2},${b.y}`;
+      lx = x1 + 22; ly = yTop + 2;
+    } else if (kind === "loop") {
+      // Arc up through the band between Person and Agent, back to the target.
+      const yTop = band.y + 10 + (loopN++ % 3) * 11;
+      // Leave from left of centre: a stop line may leave the same box from its centre.
+      const x1 = a.x + a.w * 0.3, x2 = b.x + b.w / 2 + 14;
+      const y1 = a.y, y2 = b.y;
+      d = `M${x1},${y1} C${x1},${yTop} ${x1},${yTop} ${(x1 + x2) / 2},${yTop} S${x2},${yTop} ${x2},${y2}`;
+      // Label above the step the loop leaves, so labels of different loops don't pile up.
+      lx = x1 - 30; ly = yTop;
+    } else if (fa.col === fb.col) {
+      const x = a.x + a.w / 2;
+      const down = b.y > a.y;
+      const y1 = down ? a.y + a.h : a.y, y2 = down ? b.y : b.y + b.h;
+      d = `M${x},${y1} L${x},${y2}`;
+      lx = x + (kind === "stop" ? 40 : 0); ly = (y1 + y2) / 2;
+    } else {
+      const x1 = a.x + a.w, y1 = a.y + a.h / 2, x2 = b.x, y2 = b.y + b.h / 2;
+      const mx = (x1 + x2) / 2;
+      d = `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`;
+      lx = mx; ly = (y1 + y2) / 2;
+    }
+    const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    p.setAttribute("d", d);
+    p.setAttribute("class", "edge" + (kind === "loop" ? " loop" : kind === "stop" ? " stopline" : ""));
+    p.setAttribute("marker-end", kind === "loop" ? "url(#ahl)" : kind === "stop" ? "url(#ahs)" : "url(#ah)");
+    svg.appendChild(p);
+    if (label) {
+      const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+      g.setAttribute("class", "lab");
+      const t = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      t.setAttribute("class", "elabel"); t.setAttribute("x", lx); t.setAttribute("y", ly + 4);
+      t.setAttribute("text-anchor", "middle"); t.textContent = label;
+      g.appendChild(t); svg.appendChild(g);
+      const bb = t.getBBox();
+      const r = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      r.setAttribute("class", "elabel-bg"); r.setAttribute("x", bb.x - 4); r.setAttribute("y", bb.y - 1);
+      r.setAttribute("width", bb.width + 8); r.setAttribute("height", bb.height + 2); r.setAttribute("rx", 4);
+      g.insertBefore(r, t);
+    }
+  }
+}
+
+function select(id, quiet) {
+  selectedId = id;
+  board.querySelectorAll(".node").forEach(el => el.classList.toggle("selected", el.dataset.id === id));
+  const n = current.nodes.find(x => x.id === id);
+  const who = { person: "Person", agent: "Agent", decision: "Agent decision", code: "Command", files: "Files", stop: "Stop and report" }[n.type];
+  const color = { person: "--person", agent: "--agent", decision: "--agent", code: "--code", files: "--files", stop: "--stop" }[n.type];
+  let html = `<div class="who" style="color:var(${color})">${who}</div>`;
+  if (n.cmdKey) {
+    const c = COMMANDS[n.cmdKey];
+    html += `<h2>${esc(n.k === "Command" ? "What this command does" : n.k)}</h2><pre>${esc(c.cmd)}</pre><p>${esc(c.what)}</p>`;
+    if (c.detail) html += `<p class="empty">${esc(c.detail)}</p>`;
+    html += `<dl><dt>Reads</dt><dd>${esc(c.reads)}</dd><dt>Writes</dt><dd>${esc(c.writes)}</dd>` +
+      `<dt>Network</dt><dd class="${/^No/.test(c.network) ? "" : "net-yes"}">${esc(c.network)}</dd></dl>`;
+  } else {
+    const i = n.info || {};
+    html += `<h2>${esc(n.t)}</h2>`;
+    if (i.p) html += `<p>${esc(i.p)}</p>`;
+    if (i.list) html += `<ul>${i.list.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
+    if (i.rule) html += `<p class="warn">${esc(i.rule)}</p>`;
+    if (i.file) html += `<p class="empty">See <code>${esc(i.file)}</code></p>`;
+    if (n.go) html += `<p><button class="chip ok" data-go="${n.go}">Open this workflow →</button></p>`;
+  }
+  detail.innerHTML = html;
+  const go = detail.querySelector("[data-go]");
+  if (go) go.addEventListener("click", () => openTab(go.dataset.go));
+  if (!quiet) detail.closest("aside").scrollTop = 0;
+}
+
+function openTab(name) {
+  tabs.forEach(t => t.setAttribute("aria-selected", String(t.dataset.tab === name)));
+  toolbar.innerHTML = "";
+  if (name === "tableone") {
+    const seg = document.createElement("div");
+    seg.className = "seg";
+    for (const [k, label] of [["tableone_nifti", "NIfTI collection"], ["tableone_dicom", "DICOM collections"]]) {
+      const b = document.createElement("button");
+      b.textContent = label; b.setAttribute("aria-pressed", String(k === t1Path));
+      b.addEventListener("click", () => { t1Path = k; openTab("tableone"); });
+      seg.appendChild(b);
+    }
+    toolbar.appendChild(seg);
+    const h = document.createElement("span");
+    h.className = "hint"; h.textContent = "The two paths share the review loop. Scroll sideways on narrow screens.";
+    toolbar.appendChild(h);
+    render(t1Path);
+  } else {
+    const h = document.createElement("span");
+    h.className = "hint";
+    h.textContent = name === "overview" ? "Click a skill to open its workflow." : "Click a step. Grey boxes are pixi run commands.";
+    toolbar.appendChild(h);
+    render(name);
+  }
+  history.replaceState(null, "", "#" + (name === "tableone" && t1Path === "tableone_dicom" ? "tableone-dicom" : name));
+}
+
+tabs.forEach(t => t.addEventListener("click", () => openTab(t.dataset.tab)));
+addEventListener("resize", () => { const s = board.querySelector("svg.edges"); if (s) drawEdges(s); });
+
+function chips(el, list, cls) {
+  for (const item of list) {
+    const b = document.createElement("button");
+    b.className = "chip" + (cls ? " " + cls : "");
+    b.textContent = item.cmd;
+    b.addEventListener("click", () => {
+      board.querySelectorAll(".node").forEach(x => x.classList.remove("selected"));
+      detail.innerHTML = `<div class="who" style="color:var(${cls ? "--code" : "--stop"})">${cls ? "Check" : "Agents never run this"}</div>` +
+        `<pre>${esc(item.cmd)}</pre><p>${esc(item.what)}</p>` + (item.safe ? `<p class="empty">${esc(item.safe)}</p>` : "");
+    });
+    el.appendChild(b);
+  }
+}
+chips(document.getElementById("never"), NEVER);
+chips(document.getElementById("checks"), CHECKS, "ok");
+
+let start = (location.hash || "#overview").slice(1);
+if (start === "tableone-dicom") { t1Path = "tableone_dicom"; start = "tableone"; }
+openTab(["overview", "index", "tableone"].includes(start) ? start : "overview");
+</script>
+</body>
+</html>
