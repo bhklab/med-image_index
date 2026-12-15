@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import logging
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -13,9 +15,10 @@ from imgnet.collections.source import (
     HttpSource,
     ZenodoSource,
 )
+from imgnet.utils.remote import ArchiveListJob, list_archives
 
 from imgindex.nifti.config import load_config
-from imgindex.nifti.listing import fetch_member, list_members
+from imgindex.nifti.listing import SkippedArchiveError, fetch_member, list_members
 from imgindex.nifti.report import render_report
 
 SHA = "b" * 40
@@ -105,6 +108,50 @@ def test_members_are_sorted_unique_and_cached(
 
     list_members(cfg, build_dir, relist=True)
     assert fake.member_reads == 2
+
+
+class ArchiveDownloader:
+    """Lists local archives through imgnet's own list_archives."""
+
+    def __init__(self, paths: list[Path]) -> None:
+        self.paths = paths
+
+    @property
+    def members(self) -> list[str]:
+        jobs = [ArchiveListJob(url=f"file://{p}", extension=".zip") for p in self.paths]
+        inner = [name for names in list_archives(jobs) for name in names]
+        return [p.name for p in self.paths] + inner
+
+
+@pytest.mark.parametrize("level", [logging.INFO, logging.ERROR])
+def test_a_skipped_archive_fails_the_listing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, level: int
+) -> None:
+    monkeypatch.setenv("IMGNET_ARCHIVE_LISTING_CACHE", "0")
+    good, bad = tmp_path / "good.zip", tmp_path / "bad.zip"
+    with zipfile.ZipFile(good, "w") as archive:
+        archive.writestr("s1/ct.nii.gz", b"x")
+    bad.write_bytes(b"not a zip")
+    paths = [good, bad]
+    monkeypatch.setattr(
+        ZenodoSource, "get_downloader", lambda self: ArchiveDownloader(paths)
+    )
+    logger = logging.getLogger("imgnet")
+    monkeypatch.setattr(logger, "level", level)
+    logger.manager._clear_cache()
+    handlers = list(logger.handlers)
+    cfg = _zenodo_config(tmp_path)
+    build = tmp_path / "build"
+
+    with pytest.raises(SkippedArchiveError, match=r"^1 archive .*bad\.zip") as caught:
+        list_members(cfg, build)
+
+    assert len(caught.value.skipped) == 1
+    assert not (build / "members.txt").exists()
+    assert (logger.level, logger.handlers) == (level, handlers)
+
+    paths.remove(bad)
+    assert "s1/ct.nii.gz" in list_members(cfg, build).members
 
 
 def test_http_pin_from_range_request(

@@ -20,7 +20,7 @@ Each collection is one file, `collections/<Name>/collection.yaml`. `<Name>` is t
 pixi run index-nifti <Name> --no-spotcheck
 ```
 
-The first run caches the file listing in `build/<Name>/members.txt`. Later runs reuse that cache. Pass `--relist` when the source itself has changed.
+The first run caches the file listing in `build/<Name>/members.txt`. Later runs reuse that cache. Pass `--relist` when the source itself has changed. If an archive in the source cannot be listed, the run stops and names it, and nothing is cached.
 
 When the patterns match the listing, run once more so the six spot-check files are fetched and read:
 

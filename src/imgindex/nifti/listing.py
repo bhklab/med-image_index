@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import re
 import shutil
 from collections import Counter
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
@@ -23,6 +26,21 @@ _GITHUB_API = "https://api.github.com/repos"
 _COMMIT_SHA = re.compile(r"^[0-9a-fA-F]{40}$")
 # Written by fetch_member before each member had its own folder.
 _LEGACY_MANIFEST_NAME = ".member-paths.json"
+# How imgnet's list_archives starts the warning for an archive it skips.
+_SKIPPED_ARCHIVE = "Failed to list members of "
+
+
+class SkippedArchiveError(Exception):
+    """The source has archives whose files are missing from the listing."""
+
+    def __init__(self, skipped: list[str]) -> None:
+        self.skipped = skipped
+        count = len(skipped)
+        noun = "archive" if count == 1 else "archives"
+        super().__init__(
+            f"{count} {noun} could not be listed, so the index would be "
+            f"missing files: {' | '.join(skipped)}"
+        )
 
 
 @dataclass(frozen=True)
@@ -44,6 +62,9 @@ def list_members(
 
     The cache is reused unless ``relist`` is true. ``sha256`` is the hex
     digest of ``"\\n".join(members)``.
+
+    Raises ``SkippedArchiveError``, and caches nothing, when an archive in
+    the source could not be listed.
     """
     root = Path(build_dir)
     members_path = root / _MEMBERS_NAME
@@ -54,7 +75,10 @@ def list_members(
             return cached
 
     downloader = cfg.source_obj.get_downloader()
-    members = sorted(set(downloader.members))
+    with _skipped_archives() as skipped:
+        members = sorted(set(downloader.members))
+    if skipped:
+        raise SkippedArchiveError(skipped)
     listing = Listing(
         members=members,
         sha256=_members_sha256(members),
@@ -80,6 +104,36 @@ def list_members(
         encoding="utf-8",
     )
     return listing
+
+
+@contextmanager
+def _skipped_archives() -> Iterator[list[str]]:
+    """Collect the archives imgnet skips while the block runs.
+
+    imgnet warns about an archive it cannot list and carries on without it.
+    The warning is the only sign, so it is read from imgnet's logger, which
+    is kept at WARNING or lower meanwhile.
+    """
+    skipped: list[str] = []
+
+    class Collector(logging.Handler):
+        def emit(self, record: logging.LogRecord) -> None:
+            # structlog passes the message as a dict.
+            event = record.msg
+            text = event.get("event") if isinstance(event, dict) else event
+            if str(text).startswith(_SKIPPED_ARCHIVE):
+                skipped.append(str(text).removesuffix("; skipping it"))
+
+    logger = logging.getLogger("imgnet")
+    level = logger.level
+    collector = Collector(level=logging.WARNING)
+    logger.addHandler(collector)
+    logger.setLevel(min(level, logging.WARNING))
+    try:
+        yield skipped
+    finally:
+        logger.setLevel(level)
+        logger.removeHandler(collector)
 
 
 def fetch_member(
