@@ -13,7 +13,7 @@ from urllib.parse import urlparse
 
 import pandas as pd
 import pyarrow.parquet as pq
-from imgnet.utils.archive import TAR_EXTENSIONS, RemoteArchive
+from imgnet.utils.remote import TAR_EXTENSIONS, RemoteArchive
 
 from imgindex.nifti.build import BuildResult, MetadataJoinNote
 from imgindex.nifti.config import (

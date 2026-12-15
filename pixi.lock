@@ -62,8 +62,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/tzdata-2026e-h5d301ff_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/unrar-0.4-pyhd8ed1ab_2.conda
       - pypi: ./
-      - pypi: git+https://github.com/bhklab/med-imagenet.git?rev=c87be6ebc3ceedb32c1f80b8d9035be787ccfc65#c87be6ebc3ceedb32c1f80b8d9035be787ccfc65
-      - pypi: git+https://github.com/bhklab/med-imagetools.git?rev=8ed570714bfa46c565e4d3d95746376389202d53#8ed570714bfa46c565e4d3d95746376389202d53
+      - pypi: git+https://github.com/bhklab/med-imagenet.git?rev=b8f686de8479618b6c42db325f93a94531d5f1a6#b8f686de8479618b6c42db325f93a94531d5f1a6
       - pypi: git+https://github.com/bhklab/nbia-toolkit.git?rev=350ec55061732fbf3e747ecac711130975650901#350ec55061732fbf3e747ecac711130975650901
       - pypi: https://files.pythonhosted.org/packages/01/8e/1e35281b8ab6d5d72ebe9911edcdffa3f36b04ed9d51dec6dd140396e220/scipy-1.17.1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/04/4b/29cac41a4d98d144bf5f6d33995617b185d14b22401f75ca86f384e87ff1/h11-0.16.0-py3-none-any.whl
@@ -167,6 +166,7 @@ environments:
       - pypi: https://files.pythonhosted.org/packages/ec/0b/6a817103fb78faca4970c686a61065047da7226aba0d7cae6d4299b20c59/async_lru-2.4.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/ec/57/56b9bcc3c9c6a792fcbaf139543cee77261f3651ca9da0c93f5c1221264b/python_dateutil-2.9.0.post0-py2.py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/f4/a2/70401a107d6d7466d64b466927e6b96fcefa99d57494b972608e2f8be50f/scikit_image-0.26.0-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl
+      - pypi: https://files.pythonhosted.org/packages/f5/f2/4e77c6642f12130c90db14d08a859af6c36d88c4ac2162e379ea81127c06/med_imagetools-2.18.1-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/f8/43/86c04582164c54476d4dae5c053af82ba70b975f5babbf183ae6e51159b9/plotly-7.2.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/fb/76/641ae371508676492379f16e2fa48f4e2c11741bd63c48be4b12a6b09cba/aiosignal-1.4.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/fc/16/963096d224b80909432dc16561a615fd33d2d13beef3ce4c63fa25e40867/huggingface_hub-1.33.0-py3-none-any.whl
@@ -208,8 +208,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/tk-8.6.13-hbeba79b_4.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/unzip-6.0-h6caf38d_4.conda
       - pypi: ./
-      - pypi: git+https://github.com/bhklab/med-imagenet.git?rev=c87be6ebc3ceedb32c1f80b8d9035be787ccfc65#c87be6ebc3ceedb32c1f80b8d9035be787ccfc65
-      - pypi: git+https://github.com/bhklab/med-imagetools.git?rev=8ed570714bfa46c565e4d3d95746376389202d53#8ed570714bfa46c565e4d3d95746376389202d53
+      - pypi: git+https://github.com/bhklab/med-imagenet.git?rev=b8f686de8479618b6c42db325f93a94531d5f1a6#b8f686de8479618b6c42db325f93a94531d5f1a6
       - pypi: git+https://github.com/bhklab/nbia-toolkit.git?rev=350ec55061732fbf3e747ecac711130975650901#350ec55061732fbf3e747ecac711130975650901
       - pypi: https://files.pythonhosted.org/packages/04/4b/29cac41a4d98d144bf5f6d33995617b185d14b22401f75ca86f384e87ff1/h11-0.16.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/05/d1/8952806fbf9583004ab479d8f58a9496c3d35f6b6009ddd458bdd9978eaf/dpath-2.2.0-py3-none-any.whl
@@ -314,6 +313,7 @@ environments:
       - pypi: https://files.pythonhosted.org/packages/e7/05/c19819d5e3d95294a6f5947fb9b9629efb316b96de511b418c53d245aae6/cycler-0.12.1-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/ec/0b/6a817103fb78faca4970c686a61065047da7226aba0d7cae6d4299b20c59/async_lru-2.4.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/ec/57/56b9bcc3c9c6a792fcbaf139543cee77261f3651ca9da0c93f5c1221264b/python_dateutil-2.9.0.post0-py2.py3-none-any.whl
+      - pypi: https://files.pythonhosted.org/packages/f5/f2/4e77c6642f12130c90db14d08a859af6c36d88c4ac2162e379ea81127c06/med_imagetools-2.18.1-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/f8/43/86c04582164c54476d4dae5c053af82ba70b975f5babbf183ae6e51159b9/plotly-7.2.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/fb/76/641ae371508676492379f16e2fa48f4e2c11741bd63c48be4b12a6b09cba/aiosignal-1.4.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/fc/16/963096d224b80909432dc16561a615fd33d2d13beef3ce4c63fa25e40867/huggingface_hub-1.33.0-py3-none-any.whl
@@ -367,8 +367,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/tzdata-2026c-h151e31d_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/unrar-0.4-pyhd8ed1ab_2.conda
       - pypi: ./
-      - pypi: git+https://github.com/bhklab/med-imagenet.git?rev=c87be6ebc3ceedb32c1f80b8d9035be787ccfc65#c87be6ebc3ceedb32c1f80b8d9035be787ccfc65
-      - pypi: git+https://github.com/bhklab/med-imagetools.git?rev=8ed570714bfa46c565e4d3d95746376389202d53#8ed570714bfa46c565e4d3d95746376389202d53
+      - pypi: git+https://github.com/bhklab/med-imagenet.git?rev=b8f686de8479618b6c42db325f93a94531d5f1a6#b8f686de8479618b6c42db325f93a94531d5f1a6
       - pypi: git+https://github.com/bhklab/nbia-toolkit.git?rev=350ec55061732fbf3e747ecac711130975650901#350ec55061732fbf3e747ecac711130975650901
       - pypi: https://files.pythonhosted.org/packages/01/8e/1e35281b8ab6d5d72ebe9911edcdffa3f36b04ed9d51dec6dd140396e220/scipy-1.17.1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/04/4b/29cac41a4d98d144bf5f6d33995617b185d14b22401f75ca86f384e87ff1/h11-0.16.0-py3-none-any.whl
@@ -470,6 +469,7 @@ environments:
       - pypi: https://files.pythonhosted.org/packages/f3/8d/5e5be3ced1d12966fefb5c4ea3b2a5b480afcea36406559442c6e31d4a48/multidict-6.7.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/f4/a2/70401a107d6d7466d64b466927e6b96fcefa99d57494b972608e2f8be50f/scikit_image-0.26.0-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/f4/ec/301532fb2003e6557e6a12106eb1df572ed6f74c08c05c2e7a8913353383/simpleitk-2.5.6-cp311-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+      - pypi: https://files.pythonhosted.org/packages/f5/f2/4e77c6642f12130c90db14d08a859af6c36d88c4ac2162e379ea81127c06/med_imagetools-2.18.1-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/f9/1c/01bfd571a64e7f270e6bab5e33777debe0edc56759233ce84f27dec92d14/tqdm-4.70.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/fb/76/641ae371508676492379f16e2fa48f4e2c11741bd63c48be4b12a6b09cba/aiosignal-1.4.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/fb/e2/79c688af8b210d232694e31e59da9f6ec747bae31c3f5946e4e9b98860d5/click-8.4.2-py3-none-any.whl
@@ -512,8 +512,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/tk-8.6.13-hd3d0363_3.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/unzip-6.0-h6caf38d_4.conda
       - pypi: ./
-      - pypi: git+https://github.com/bhklab/med-imagenet.git?rev=c87be6ebc3ceedb32c1f80b8d9035be787ccfc65#c87be6ebc3ceedb32c1f80b8d9035be787ccfc65
-      - pypi: git+https://github.com/bhklab/med-imagetools.git?rev=8ed570714bfa46c565e4d3d95746376389202d53#8ed570714bfa46c565e4d3d95746376389202d53
+      - pypi: git+https://github.com/bhklab/med-imagenet.git?rev=b8f686de8479618b6c42db325f93a94531d5f1a6#b8f686de8479618b6c42db325f93a94531d5f1a6
       - pypi: git+https://github.com/bhklab/nbia-toolkit.git?rev=350ec55061732fbf3e747ecac711130975650901#350ec55061732fbf3e747ecac711130975650901
       - pypi: https://files.pythonhosted.org/packages/04/4b/29cac41a4d98d144bf5f6d33995617b185d14b22401f75ca86f384e87ff1/h11-0.16.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/05/d1/8952806fbf9583004ab479d8f58a9496c3d35f6b6009ddd458bdd9978eaf/dpath-2.2.0-py3-none-any.whl
@@ -615,6 +614,7 @@ environments:
       - pypi: https://files.pythonhosted.org/packages/eb/f8/6d0c312c8d9738e7d9677f09fe5c986b3239e651a7b73a2deb38b65e4a71/matplotlib-3.11.1-cp312-cp312-macosx_11_0_arm64.whl
       - pypi: https://files.pythonhosted.org/packages/ec/0b/6a817103fb78faca4970c686a61065047da7226aba0d7cae6d4299b20c59/async_lru-2.4.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/ec/57/56b9bcc3c9c6a792fcbaf139543cee77261f3651ca9da0c93f5c1221264b/python_dateutil-2.9.0.post0-py2.py3-none-any.whl
+      - pypi: https://files.pythonhosted.org/packages/f5/f2/4e77c6642f12130c90db14d08a859af6c36d88c4ac2162e379ea81127c06/med_imagetools-2.18.1-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/f9/1c/01bfd571a64e7f270e6bab5e33777debe0edc56759233ce84f27dec92d14/tqdm-4.70.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/fb/76/641ae371508676492379f16e2fa48f4e2c11741bd63c48be4b12a6b09cba/aiosignal-1.4.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/fb/e2/79c688af8b210d232694e31e59da9f6ec747bae31c3f5946e4e9b98860d5/click-8.4.2-py3-none-any.whl
@@ -782,8 +782,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/websocket-client-1.9.2-pyh5ded981_1.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/zipp-4.1.2-pyh5ded981_0.conda
       - pypi: ./
-      - pypi: git+https://github.com/bhklab/med-imagenet.git?rev=c87be6ebc3ceedb32c1f80b8d9035be787ccfc65#c87be6ebc3ceedb32c1f80b8d9035be787ccfc65
-      - pypi: git+https://github.com/bhklab/med-imagetools.git?rev=8ed570714bfa46c565e4d3d95746376389202d53#8ed570714bfa46c565e4d3d95746376389202d53
+      - pypi: git+https://github.com/bhklab/med-imagenet.git?rev=b8f686de8479618b6c42db325f93a94531d5f1a6#b8f686de8479618b6c42db325f93a94531d5f1a6
       - pypi: git+https://github.com/bhklab/nbia-toolkit.git?rev=350ec55061732fbf3e747ecac711130975650901#350ec55061732fbf3e747ecac711130975650901
       - pypi: https://files.pythonhosted.org/packages/01/8e/1e35281b8ab6d5d72ebe9911edcdffa3f36b04ed9d51dec6dd140396e220/scipy-1.17.1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/05/d1/8952806fbf9583004ab479d8f58a9496c3d35f6b6009ddd458bdd9978eaf/dpath-2.2.0-py3-none-any.whl
@@ -863,6 +862,7 @@ environments:
       - pypi: https://files.pythonhosted.org/packages/e7/05/c19819d5e3d95294a6f5947fb9b9629efb316b96de511b418c53d245aae6/cycler-0.12.1-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/ea/8c/bb07c368abbf4021c4cd01c12edb526e00090f7f750ff1b88da6e6b6c7a6/orjson-3.13.0-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/f4/a2/70401a107d6d7466d64b466927e6b96fcefa99d57494b972608e2f8be50f/scikit_image-0.26.0-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl
+      - pypi: https://files.pythonhosted.org/packages/f5/f2/4e77c6642f12130c90db14d08a859af6c36d88c4ac2162e379ea81127c06/med_imagetools-2.18.1-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/f8/43/86c04582164c54476d4dae5c053af82ba70b975f5babbf183ae6e51159b9/plotly-7.2.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/fb/76/641ae371508676492379f16e2fa48f4e2c11741bd63c48be4b12a6b09cba/aiosignal-1.4.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/fc/16/963096d224b80909432dc16561a615fd33d2d13beef3ce4c63fa25e40867/huggingface_hub-1.33.0-py3-none-any.whl
@@ -1019,8 +1019,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/yaml-0.2.7-h4c53d1a_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/zeromq-4.3.5-h6eb0046_12.conda
       - pypi: ./
-      - pypi: git+https://github.com/bhklab/med-imagenet.git?rev=c87be6ebc3ceedb32c1f80b8d9035be787ccfc65#c87be6ebc3ceedb32c1f80b8d9035be787ccfc65
-      - pypi: git+https://github.com/bhklab/med-imagetools.git?rev=8ed570714bfa46c565e4d3d95746376389202d53#8ed570714bfa46c565e4d3d95746376389202d53
+      - pypi: git+https://github.com/bhklab/med-imagenet.git?rev=b8f686de8479618b6c42db325f93a94531d5f1a6#b8f686de8479618b6c42db325f93a94531d5f1a6
       - pypi: git+https://github.com/bhklab/nbia-toolkit.git?rev=350ec55061732fbf3e747ecac711130975650901#350ec55061732fbf3e747ecac711130975650901
       - pypi: https://files.pythonhosted.org/packages/05/d1/8952806fbf9583004ab479d8f58a9496c3d35f6b6009ddd458bdd9978eaf/dpath-2.2.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/05/e8/108d641e8cc7f1a2bb8745132ba433569dfff6301cac77a0942e2f7f1ae1/pybytesize-0.8.1-py3-none-any.whl
@@ -1101,6 +1100,7 @@ environments:
       - pypi: https://files.pythonhosted.org/packages/e2/eb/2063237534d486c3537f238925562a30a4d698531435fae54eecbad35e5f/idc_index-0.11.14-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/e3/be/f8dd17d0510f9911f9f17ba301f7455328bf13dae416560126d428de9568/scikit_image-0.26.0-cp312-cp312-macosx_11_0_arm64.whl
       - pypi: https://files.pythonhosted.org/packages/e7/05/c19819d5e3d95294a6f5947fb9b9629efb316b96de511b418c53d245aae6/cycler-0.12.1-py3-none-any.whl
+      - pypi: https://files.pythonhosted.org/packages/f5/f2/4e77c6642f12130c90db14d08a859af6c36d88c4ac2162e379ea81127c06/med_imagetools-2.18.1-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/f8/43/86c04582164c54476d4dae5c053af82ba70b975f5babbf183ae6e51159b9/plotly-7.2.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/fb/76/641ae371508676492379f16e2fa48f4e2c11741bd63c48be4b12a6b09cba/aiosignal-1.4.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/fc/16/963096d224b80909432dc16561a615fd33d2d13beef3ce4c63fa25e40867/huggingface_hub-1.33.0-py3-none-any.whl
@@ -4905,12 +4905,12 @@ packages:
 - pypi: ./
   name: med-image-index
   requires_dist:
-  - med-imagenet @ git+https://github.com/bhklab/med-imagenet.git@c87be6ebc3ceedb32c1f80b8d9035be787ccfc65
-  - med-imagetools @ git+https://github.com/bhklab/med-imagetools.git@8ed570714bfa46c565e4d3d95746376389202d53
+  - med-imagenet @ git+https://github.com/bhklab/med-imagenet.git@b8f686de8479618b6c42db325f93a94531d5f1a6
+  - med-imagetools
   - pandera>=0.30.1
   - pyyaml
   requires_python: '>=3.10'
-- pypi: git+https://github.com/bhklab/med-imagenet.git?rev=c87be6ebc3ceedb32c1f80b8d9035be787ccfc65#c87be6ebc3ceedb32c1f80b8d9035be787ccfc65
+- pypi: git+https://github.com/bhklab/med-imagenet.git?rev=b8f686de8479618b6c42db325f93a94531d5f1a6#b8f686de8479618b6c42db325f93a94531d5f1a6
   name: med-imagenet
   version: 0.4.2
   requires_dist:
@@ -4934,36 +4934,6 @@ packages:
   - pyarrow>=15,<23
   - lark>=1.3.1,<2
   requires_python: '>=3.10,<3.14'
-- pypi: git+https://github.com/bhklab/med-imagetools.git?rev=8ed570714bfa46c565e4d3d95746376389202d53#8ed570714bfa46c565e4d3d95746376389202d53
-  name: med-imagetools
-  version: 2.17.0
-  requires_dist:
-  - structlog>=25.0,<26
-  - click>=8.1,<9
-  - tqdm>=4.66.4,<5
-  - rich>=13.9.4
-  - joblib>=1.4.2,<2
-  - pytz>=2026.1.post1,<2027
-  - matplotlib>=3.8.4,<4
-  - numpy<3
-  - pandas<=3.0.2
-  - dpath>=2.2.0
-  - pydantic-settings>=2.8.1,<3
-  - pydicom>=2.4.4
-  - scikit-image>=0.23.2,<1
-  - simpleitk>=2.4.0,<3
-  - nibabel>=5.0,<6
-  - highdicom
-  - fasteners==0.19
-  - dill>=0.3.8,<1
-  - pyyaml>=6.0,<7
-  - pyvis>=0.3.2,<0.4 ; extra == 'pyvis'
-  - pygithub>=2.5.0 ; extra == 'datasets'
-  - aiohttp>=3.8.1 ; extra == 'datasets'
-  - pygithub>=2.5.0 ; extra == 'all'
-  - aiohttp>=3.8.1 ; extra == 'all'
-  - pyvis>=0.3.2,<0.4 ; extra == 'all'
-  requires_python: '>=3.10,<4'
 - pypi: git+https://github.com/bhklab/nbia-toolkit.git?rev=350ec55061732fbf3e747ecac711130975650901#350ec55061732fbf3e747ecac711130975650901
   name: nbia-toolkit
   version: 1.3.1
@@ -7982,6 +7952,37 @@ packages:
   name: simpleitk
   version: 2.5.6
   sha256: 99242c333ed17138134e9749f3a484518f41baebab0fc0f0fe7c657ab8090c07
+- pypi: https://files.pythonhosted.org/packages/f5/f2/4e77c6642f12130c90db14d08a859af6c36d88c4ac2162e379ea81127c06/med_imagetools-2.18.1-py3-none-any.whl
+  name: med-imagetools
+  version: 2.18.1
+  sha256: 36903fe4f307892d21b3d8cb6209fc966c5c017cb946cb453815f060b7713083
+  requires_dist:
+  - click>=8.1,<9
+  - dill>=0.3.8,<1
+  - dpath>=2.2.0
+  - fasteners==0.19
+  - highdicom
+  - joblib>=1.4.2,<2
+  - matplotlib>=3.8.4,<4
+  - nibabel>=5.0,<6
+  - numpy<3
+  - pandas<=3.0.2
+  - pydantic-settings>=2.8.1,<3
+  - pydicom>=2.4.4
+  - pytz>=2026.1.post1,<2027
+  - pyyaml>=6.0,<7
+  - rich>=13.9.4
+  - scikit-image>=0.23.2,<1
+  - simpleitk>=2.4.0,<3
+  - structlog>=25.0,<26
+  - tqdm>=4.66.4,<5
+  - aiohttp>=3.8.1 ; extra == 'all'
+  - pygithub>=2.5.0 ; extra == 'all'
+  - pyvis>=0.3.2,<0.4 ; extra == 'all'
+  - aiohttp>=3.8.1 ; extra == 'datasets'
+  - pygithub>=2.5.0 ; extra == 'datasets'
+  - pyvis>=0.3.2,<0.4 ; extra == 'pyvis'
+  requires_python: '>=3.10,<4'
 - pypi: https://files.pythonhosted.org/packages/f8/43/86c04582164c54476d4dae5c053af82ba70b975f5babbf183ae6e51159b9/plotly-7.2.0-py3-none-any.whl
   name: plotly
   version: 7.2.0
