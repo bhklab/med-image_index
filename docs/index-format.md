@@ -56,4 +56,4 @@ Written beside the Parquet for a NIfTI build:
 - `listed_at`, `members_sha256`, `n_members`, `pins` (when the file list was read, its hash, and the pinned source)
 - `built_at` (UTC)
 - `versions` of `med-imagenet`, `med-imagetools` and `med-image-index` (version, source URL, commit)
-- `git.commit` and `git.dirty` for this repository at build time
+- `git.commit` and `git.dirty` for this repository at build time. `dirty` is true when the code, the collection configs, `pixi.toml`, `pixi.lock` or `pyproject.toml` had uncommitted changes. Other files, such as reports, do not count.

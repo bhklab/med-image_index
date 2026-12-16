@@ -26,6 +26,15 @@ _VERSION_DISTRIBUTIONS = (
     "med-image-index",
 )
 
+# Uncommitted changes here can change an index. ":/" is the repo root.
+_BUILD_INPUTS = (
+    ":/src",
+    ":/collections",
+    ":/pixi.toml",
+    ":/pixi.lock",
+    ":/pyproject.toml",
+)
+
 
 def write_collection(
     cfg: CollectionConfig,
@@ -186,8 +195,13 @@ def _git_output(args: list[str], cwd: str | Path | None = None) -> str | None:
 
 
 def _git_state() -> dict[str, Any]:
+    """The commit, and whether anything that shapes an index differs from it.
+
+    Reports are left out: each build rewrites its own, so the next build
+    would always count as dirty.
+    """
     commit = _git_output(["rev-parse", "HEAD"])
-    status = _git_output(["status", "--porcelain"])
+    status = _git_output(["status", "--porcelain", "--", *_BUILD_INPUTS])
     return {
         "commit": commit,
         "dirty": None if status is None else bool(status),

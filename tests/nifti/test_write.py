@@ -13,7 +13,7 @@ import pytest
 from imgindex.nifti.build import BuildResult
 from imgindex.nifti.config import load_config
 from imgindex.nifti.listing import Listing
-from imgindex.nifti.write import write_collection
+from imgindex.nifti.write import _git_state, write_collection
 
 
 def test_write_collection_outputs(tmp_path: Path) -> None:
@@ -286,3 +286,33 @@ def test_provenance_records_editable_install_head(
     }
     assert versions["med-imagetools"]["commit"] is None
     assert versions["med-imagetools"]["source"] is None
+
+
+def test_dirty_counts_only_what_shapes_an_index(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def git(*args: str) -> None:
+        identity = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
+        subprocess.run(["git", *identity, *args], cwd=tmp_path, check=True)
+
+    for name in ("src/a.py", "collections/Toy/collection.yaml", "reviews/Toy.md"):
+        path = tmp_path / name
+        path.parent.mkdir(parents=True)
+        path.write_text("1", encoding="utf-8")
+    git("init", "-q")
+    git("add", ".")
+    git("commit", "-q", "-m", "start")
+    monkeypatch.chdir(tmp_path)
+
+    (tmp_path / "reviews/Toy.md").write_text("2", encoding="utf-8")
+    (tmp_path / "notes.html").write_text("2", encoding="utf-8")
+    assert _git_state()["dirty"] is False
+
+    new_config = tmp_path / "collections/New/collection.yaml"
+    new_config.parent.mkdir()
+    new_config.write_text("1", encoding="utf-8")
+    assert _git_state()["dirty"] is True
+    new_config.unlink()
+
+    (tmp_path / "src/a.py").write_text("2", encoding="utf-8")
+    assert _git_state()["dirty"] is True
