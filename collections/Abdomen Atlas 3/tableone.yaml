@@ -1,0 +1,90 @@
+# AbdomenAtlas3.0MiniWithMeta.csv. No PatientID, so Age and Sex are counted
+# per image. Sex, age, scanner, and contrast are blank on most rows of that
+# CSV (about 85-95%).
+collection: Abdomen Atlas 3
+unit: image
+variables:
+  - source: Age
+    as: Age
+    type: continuous
+    parse: dicom_age
+    level: patient
+    nonnormal: true
+  - source: Sex
+    as: Sex
+    type: categorical
+    map: sex
+    level: patient
+  - source: Scanner
+    as: Manufacturer
+    type: categorical
+    map: manufacturer
+    level: unit
+  - source: ContrastPhase
+    as: ContrastPhase
+    type: categorical
+    level: unit
+  # Four organ volumes kept as cohort size descriptors. The other organ and
+  # lesion measures are excluded below.
+  - source: LiverVolumeCm3
+    as: LiverVolume
+    type: continuous
+    level: unit
+    nonnormal: true
+  - source: PancreasVolumeCm3
+    as: PancreasVolume
+    type: continuous
+    level: unit
+    nonnormal: true
+  - source: KidneyVolumeCm3
+    as: KidneyVolume
+    type: continuous
+    level: unit
+    nonnormal: true
+  - source: SpleenVolumeCm3
+    as: SpleenVolume
+    type: continuous
+    level: unit
+    nonnormal: true
+  - source: Modality
+    as: Modality
+    type: categorical
+    level: unit
+exclude:
+  SampleID: identifier
+  file_type: index
+  filepath: path
+  BodyPartExamined: constant
+  ROINames: empty
+  Category: index
+  Licence: index
+  ImageArchive: archive name
+  MaskArchive: empty
+  TotalLiverLesionVolumeCm3: per-organ measurement
+  LiverLesionCount: per-organ measurement
+  LargestLiverLesionDiameterCm: per-organ measurement
+  # Location codes are 1-8 (column "largest liver lesion location (1-8)" in
+  # collections/Abdomen Atlas 3/collection.yaml). Not decoded.
+  LargestLiverLesionLocation: per-organ measurement
+  LargestLiverLesionAttenuation: per-organ measurement
+  TotalPancreaticLesionVolumeCm3: per-organ measurement
+  PancreaticLesionCount: per-organ measurement
+  LargestPancreaticLesionDiameterCm: per-organ measurement
+  LargestPancreaticLesionLocation: per-organ measurement
+  LargestPancreaticLesionAttenuation: per-organ measurement
+  LeftKidneyVolumeCm3: per-organ measurement
+  RightKidneyVolumeCm3: per-organ measurement
+  TotalKidneyLesionVolumeCm3: per-organ measurement
+  KidneyLesionCount: per-organ measurement
+  LargestKidneyLesionDiameterCm: per-organ measurement
+  LargestKidneyLesionLocation: per-organ measurement
+  LargestKidneyLesionAttenuation: per-organ measurement
+  TotalColonLesionVolumeCm3: per-organ measurement
+  ColonLesionCount: per-organ measurement
+  LargestColonLesionDiameterCm: per-organ measurement
+  LargestColonLesionAttenuation: per-organ measurement
+  RadiologistNote: free text
+  StructuredReport: free text
+  NarrativeReport: free text
+  FusionStructuredReport: free text
+  FusionNarrativeReport: free text

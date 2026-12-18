@@ -1,0 +1,57 @@
+# CancerVerse_dataset_metadata.csv. Age and Sex use the patient table
+# (first non-null value per patient). 446 image rows store age as the text
+# "above 89"; dicom_age leaves those missing rather than inventing a number.
+collection: CancerVerse
+unit: image
+variables:
+  - source: age
+    as: Age
+    type: continuous
+    parse: dicom_age
+    level: patient
+    nonnormal: true
+  - source: sex
+    as: Sex
+    type: categorical
+    map: sex
+    level: patient
+  # Phase strings in the metadata CSV (collections/CancerVerse/collection.yaml).
+  - source: phase
+    as: ContrastPhase
+    type: categorical
+    level: unit
+    map:
+      portal_venous: Portal venous
+      arterial_late: Late arterial
+      venous: Venous
+      non-contrast: Non-contrast
+      arterial_early: Early arterial
+      arterial: Arterial
+  # Recorded on a minority of rows (about 12% of images).
+  - source: scanner
+    as: Manufacturer
+    type: categorical
+    map: manufacturer
+    level: unit
+  - source: Modality
+    as: Modality
+    type: categorical
+    level: unit
+exclude:
+  SampleID: identifier
+  PatientID: identifier
+  file_type: index
+  filepath: path
+  BodyPartExamined: constant
+  ROINames: empty
+  Category: index
+  Licence: index
+  CancerVerse ID: identifier
+  Encrypted Accession Number: identifier
+  exam_date: date
+  study_description: free text
+  series_description: free text
+  protocol_name: free text
+  # ICD-10 codes, 111 distinct, mostly missing. Not decoded.
+  icd10_code: diagnosis code
+  report: free text

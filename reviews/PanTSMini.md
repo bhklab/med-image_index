@@ -94,7 +94,7 @@ Index keys unmatched: 0
 
 Metadata keys with no index match: 0
 
-Joined columns: Shape, Spacing, ContrastPhase, Sex, Age, Manufacturer, ManufacturerModel, StudyType, Site, SiteDetail, SiteNationality, StudyYear, Tumor, StructuredReport
+Joined columns: Shape, Spacing, ContrastPhase, Sex, Age, Manufacturer, ManufacturerModelName, StudyType, Site, SiteDetail, SiteNationality, StudyYear, Tumor, StructuredReport
 
 ## Compared with the published collection
 
@@ -109,7 +109,7 @@ SampleIDs added: 0
 
 SampleIDs removed: 0
 
-Columns added: Age, Bundle, Category, ContrastPhase, ImageID, Licence, Manufacturer, ManufacturerModel, Sex, Shape, Site, SiteDetail, SiteNationality, Spacing, StructuredReport, StudyType, StudyYear, Tumor
+Columns added: Age, Bundle, Category, ContrastPhase, ImageID, Licence, Manufacturer, ManufacturerModelName, Sex, Shape, Site, SiteDetail, SiteNationality, Spacing, StructuredReport, StudyType, StudyYear, Tumor
 Columns removed: PanTS ID, age, ct phase, manufacturer, manufacturer model, reference_scan, sex, shape, site, site detail, site nationality, spacing, structured report, study type, study year, throwaway, tumor?
 
 ## Spot check

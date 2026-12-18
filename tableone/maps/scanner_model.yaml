@@ -1,0 +1,87 @@
+description: 'Scanner model (DICOM ManufacturerModelName and NIfTI scanner columns). Built from the values
+  in the index: spellings that differ only in letter case or spacing are merged under the most common
+  spelling; placeholders are Unknown. Other models pass through unchanged.'
+values:
+  Aquilion:
+  - aquilion
+  Biograph128:
+  - biograph 128
+  - biograph128
+  Biograph 40:
+  - Biograph40
+  Biograph64:
+  - Biograph 64
+  Biograph64_mCT:
+  - Biograph 64_mCT
+  brightspeed s:
+  - BrightSpeed S
+  Brilliance 10:
+  - Brilliance10
+  Brilliance16:
+  - Brilliance 16
+  Brilliance 64:
+  - brilliance 64
+  digital DIAGNOST:
+  - DigitalDiagnost
+  Discovery MI:
+  - discovery mi
+  Discovery STE:
+  - discovery ste
+  DRX-REVOLUTION:
+  - DRX-Revolution
+  emotion 16:
+  - Emotion 16
+  HiSpeed CT/i:
+  - hispeed ct/i
+  IMATRON C-100XL:
+  - imatron c-100xl
+  IQon - Spectral CT:
+  - iqon - spectral ct
+  LightSpeed16:
+  - lightspeed16
+  LightSpeed Pro 16:
+  - lightspeed pro 16
+  LightSpeed QX/i:
+  - lightspeed qx/i
+  LightSpeed Ultra:
+  - lightspeed ultra
+  LightSpeed VCT:
+  - lightspeed vct
+  MAGNETOM Vida Fit:
+  - MAGNETOM Vida fit
+  Revolution CT:
+  - revolution ct
+  Revolution EVO:
+  - revolution evo
+  Revolution HD:
+  - revolution hd
+  Sensation 10:
+  - sensation 10
+  Sensation 16:
+  - sensation 16
+  Sensation 64:
+  - sensation 64
+  SOMATOM Definition AS:
+  - somatom definition as
+  SOMATOM Definition AS+:
+  - somatom definition as+
+  SOMATOM Definition Edge:
+  - somatom definition edge
+  SOMATOM Definition Flash:
+  - Somatom Definition Flash
+  - somatom definition flash
+  somatom force:
+  - SOMATOM Force
+  somatom go.top:
+  - SOMATOM go.Top
+  Symbia T6:
+  - symbia t6
+  syngo.via:
+  - Syngo.Via
+  Vitrea 2:
+  - Vitrea2
+  Unknown:
+  - Unknown model
+  - not available
+  - unkown
+unmapped: keep

@@ -1,0 +1,16 @@
+# F- -- Fluorine is F-18 sodium fluoride (NaF), not FDG.
+# L-2-Fluorotyrosine is not FET (fluoroethyltyrosine).
+# Unspecified is a placeholder. Other stays Other.
+description: "PET radiopharmaceutical. Spelling variants of one tracer are collapsed."
+values:
+  "FDG":
+    - "FDG -- fluorodeoxyglucose"
+  "Other":
+    - "Other"
+  "NaF":
+    - "F- -- Fluorine"
+  "Fluorotyrosine":
+    - "L-2-Fluorotyrosine"
+  "Unknown":
+    - "Unspecified"
+unmapped: error

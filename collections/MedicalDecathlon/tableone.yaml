@@ -1,0 +1,33 @@
+# imagesTr is the training set and imagesTs is the testing set
+# (arXiv:1902.09063, Data Records: training images and labels, testing images).
+# No PatientID.
+collection: MedicalDecathlon
+unit: image
+variables:
+  - source: Task
+    as: Task
+    type: categorical
+    level: unit
+  - source: Split
+    as: Split
+    type: categorical
+    level: unit
+    map:
+      Tr: Train
+      Ts: Test
+  - source: BodyPartExamined
+    as: BodyPart
+    type: categorical
+    level: unit
+  - source: Modality
+    as: Modality
+    type: categorical
+    level: unit
+exclude:
+  SampleID: identifier
+  file_type: index
+  filepath: path
+  ROINames: empty
+  Category: index
+  Licence: index
+  CaseID: identifier

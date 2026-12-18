@@ -1,0 +1,8 @@
+description: Patient sex, with M, F, and O spellings collapsed to Male, Female, and Other.
+values: # canonical label -> raw values; matching is case-insensitive after strip
+  Male: [M, male, m]
+  Female: [F, female, f]
+  # KiTS23 kits23.json records one patient as transgender_male_to_female.
+  # The sex categories used here are Male, Female, and Other.
+  Other: [O, o, other, transgender_male_to_female]
+unmapped: error

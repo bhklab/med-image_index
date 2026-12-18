@@ -9,6 +9,8 @@ You write one config file, `collections/<Name>/collection.yaml`, and run the ind
 
 A person reviews every result. You never publish.
 
+The workflow below is drawn in [docs/workflows.md](../../docs/workflows.md). If you change the steps here, update that diagram too.
+
 ## Hard rules
 
 - **Never push, upload or open a PR on the Hugging Face index** (`bhklab2026/med-image-index`). The built index stays local in `indexed_datasets/` (git-ignored).
@@ -202,6 +204,7 @@ roi_names:
 ```
 - Sources: `{source: huggingface, repo_id: org/name, revision: <40-hex SHA>}` (required), `{source: http, url: ...}`, `{source: dropbox, url: ...}`, `{source: s3, ...}`, `{source: github, repo_id: ...}`, or `{source: composite, sources: [...]}` for data split across hosts (e.g. images on Hugging Face, labels as a tarball).
 - `metadata.duplicates: drop` removes every metadata row whose join key is duplicated, joins the rest, and the review lists those keys and how many scans lost metadata. `error` (the default) fails the build, which is what a duplicated key did before.
+- `metadata.rename` targets are DICOM keywords where one fits (`PatientAge`, `ManufacturerModelName`) and your own names otherwise (`LiverVolumeCm3`). A target that is almost a keyword (`KVp`, `ManufacturerModel`) is an error that names the keyword.
 - `metadata.records` (JSON only) is a dotted path to the list of records. Nested objects are flattened to dotted column names, so `keep` and `rename` can name them (`patient.age`).
 - `metadata` may be a list of tables. They are joined in order.
 

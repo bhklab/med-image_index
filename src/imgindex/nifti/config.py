@@ -20,6 +20,7 @@ from pydantic import (
     model_validator,
 )
 
+from imgindex.keywords import near_miss_message
 from imgindex.model import DICOM_BODY_PARTS, SUPPORTED_MODALITIES
 
 _COMMIT_SHA = re.compile(r"^[0-9a-fA-F]{40}$")
@@ -197,6 +198,18 @@ class Metadata(StrictModel):
     rename: dict[str, str] = Field(default_factory=dict)
     duplicates: Literal["error", "drop"] = "error"
     records: str | None = None
+
+    @field_validator("rename")
+    @classmethod
+    def _no_misspelt_keywords(cls, mapping: dict[str, str]) -> dict[str, str]:
+        problems = [
+            message
+            for target in mapping.values()
+            if (message := near_miss_message(target, "metadata.rename")) is not None
+        ]
+        if problems:
+            raise ValueError("; ".join(problems))
+        return mapping
 
     @model_validator(mode="after")
     def _records_belong_to_json(self) -> Metadata:

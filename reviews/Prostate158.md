@@ -39,6 +39,33 @@ Distinct ROI names: 2
 
 Unmatched NIfTI members: 0
 
+Files matched by both scan and mask patterns: 371
+
+```
+prostate158_train/train/020/adc_tumor_reader1.nii.gz
+prostate158_train/train/020/adc_tumor_reader2.nii.gz
+prostate158_train/train/020/t2_anatomy_reader1.nii.gz
+prostate158_train/train/020/t2_tumor_reader1.nii.gz
+prostate158_train/train/021/adc_tumor_reader1.nii.gz
+prostate158_train/train/021/adc_tumor_reader2.nii.gz
+prostate158_train/train/021/t2_anatomy_reader1.nii.gz
+prostate158_train/train/021/t2_tumor_reader1.nii.gz
+prostate158_train/train/022/t2_anatomy_reader1.nii.gz
+prostate158_train/train/023/t2_anatomy_reader1.nii.gz
+prostate158_train/train/024/t2_anatomy_reader1.nii.gz
+prostate158_train/train/025/adc_tumor_reader1.nii.gz
+prostate158_train/train/025/adc_tumor_reader2.nii.gz
+prostate158_train/train/025/t2_anatomy_reader1.nii.gz
+prostate158_train/train/025/t2_tumor_reader1.nii.gz
+prostate158_train/train/026/t2_anatomy_reader1.nii.gz
+prostate158_train/train/027/adc_tumor_reader1.nii.gz
+prostate158_train/train/027/adc_tumor_reader2.nii.gz
+prostate158_train/train/027/t2_anatomy_reader1.nii.gz
+prostate158_train/train/027/t2_tumor_reader1.nii.gz
+```
+
+showing 20 of 371
+
 Non-NIfTI members ignored: 3
 
 Excluded: 56

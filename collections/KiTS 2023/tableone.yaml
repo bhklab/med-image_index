@@ -1,0 +1,95 @@
+# kits23.json, one row per case. No PatientID, so patient variables are
+# counted per image. Four cases have age_at_nephrectomy 0.
+# malignant True/False: "Whether the mass was pathologically confirmed
+# malignant" (https://huggingface.co/datasets/chehablab/KiTS23 README).
+# This index has True 439 and False 43.
+collection: KiTS 2023
+unit: image
+variables:
+  - source: age_at_nephrectomy
+    as: Age
+    type: continuous
+    parse: dicom_age
+    level: patient
+    nonnormal: true
+  - source: gender
+    as: Sex
+    type: categorical
+    map: sex
+    level: patient
+  - source: bmi
+    as: BMI
+    type: continuous
+    level: patient
+    nonnormal: true
+  - source: smoking_history
+    as: SmokingHistory
+    type: categorical
+    level: patient
+  - source: malignant
+    as: Malignancy
+    type: categorical
+    level: patient
+    map:
+      "True": Malignant
+      "False": Benign
+  - source: tumor_histologic_subtype
+    as: Histology
+    type: categorical
+    level: patient
+  - source: pathology_t_stage
+    as: TStage
+    type: categorical
+    level: patient
+  - source: pathology_n_stage
+    as: NStage
+    type: categorical
+    level: patient
+  - source: pathology_m_stage
+    as: MStage
+    type: categorical
+    level: patient
+  - source: tumor_isup_grade
+    as: Grade
+    type: categorical
+    level: patient
+  - source: aua_risk_score
+    as: RiskCategory
+    type: categorical
+    level: patient
+  - source: Modality
+    as: Modality
+    type: categorical
+    level: unit
+exclude:
+  SampleID: identifier
+  file_type: index
+  filepath: path
+  BodyPartExamined: constant
+  ROINames: empty
+  Category: index
+  Licence: index
+  CaseID: identifier
+  age_when_quit_smoking: mostly missing
+  pack_years: mostly missing
+  chewing_tobacco_use: exposure detail
+  alcohol_use: exposure detail
+  radiographic_size: per-lesion measurement
+  pathologic_size: per-lesion measurement
+  tumor_necrosis: pathologic detail
+  sarcomatoid_features: pathologic detail
+  rhabdoid_features: pathologic detail
+  positive_resection_margins: outcome
+  cytoreductive: treatment detail
+  surgery_type: treatment detail
+  surgical_approach: treatment detail
+  surgical_procedure: treatment detail
+  estimated_blood_loss: procedure measurement
+  ischemia_time: procedure measurement
+  operative_time: procedure measurement
+  clavien_surgical_complications: outcome
+  hospitalization: outcome
+  er_visit: outcome
+  readmission: outcome
+  vital_status: outcome
+  vital_days_after_surgery: outcome
