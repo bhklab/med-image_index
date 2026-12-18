@@ -1,0 +1,54 @@
+name: TotalsegmentatorMRI
+category: human
+citation: 10.5281/zenodo.22688334
+homepage: https://zenodo.org/records/22688334
+description: >-
+  Version 3.0.0 of the TotalSegmentator MRI dataset. In 1296 MR images, 50
+  anatomical structures from the TotalSegmentator total task were segmented.
+  The MR images were randomly sampled from clinical routine and include a wide
+  range of pathologies, scanners, sequences and institutions, plus some images
+  from the Imaging Data Commons (column source in meta.csv). It does not
+  contain the structures of other TotalSegmentator MRI subtasks. Version 3.0.0
+  increased the number of images from 616 to 1296 by adding 246 whole-body MR
+  images, 249 pediatric MR images and 170 MR images where the model failed
+  before, and improved the label quality on existing cases. Created by the
+  department of Research and Analysis at University Hospital Basel.
+source:
+  source: zenodo
+  file_type: nifti
+  record_id: "22688334"
+licence:
+  spdx: CC-BY-4.0
+  evidence_url: https://zenodo.org/records/22688334
+  checked_on: 2026-12-08
+  note: null
+patterns:
+  scan: TotalsegmentatorMRI_dataset_v300/Totalsegmentator_dataset_v300/{ImageID}/mri.nii.gz
+  mask: TotalsegmentatorMRI_dataset_v300/Totalsegmentator_dataset_v300/{ImageID}/segmentations/{ROIName}.nii.gz
+modality:
+  constant: MR
+body_part: null
+roi_names:
+  placeholder: ROIName
+metadata:
+  file: TotalsegmentatorMRI_dataset_v300/Totalsegmentator_dataset_v300/meta.csv
+  format: csv
+  sep: ";"
+  join:
+    index_col: ImageID
+    metadata_col: image_id
+    extract: null
+  keep:
+    - institute
+    - study_type
+    - manufacturer
+    - scanner_model
+    - slice_thickness
+    - scanning_sequence
+    - repetition_time
+    - echo_time
+    - magnetic_field_strength
+    - source
+    - split
+    - age
+    - gender

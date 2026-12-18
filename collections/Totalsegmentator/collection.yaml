@@ -1,0 +1,54 @@
+name: Totalsegmentator
+category: human
+citation: 10.1148/ryai.230024
+homepage: https://zenodo.org/records/22688904
+description: >-
+  This is version 3 of the TotalSegmentator dataset. In 1939 CT images we
+  segmented 117 anatomical structures covering a majority of relevant classes
+  for most use cases. The CT images were randomly sampled from clinical
+  routine, thus representing a real world dataset which generalizes to clinical
+  application. The dataset contains a wide range of different pathologies,
+  scanners, sequences and institutions.
+source:
+  source: zenodo
+  file_type: nifti
+  record_id: "22688904"
+licence:
+  spdx: CC-BY-4.0
+  evidence_url: https://zenodo.org/records/22688904
+  checked_on: 2026-12-07
+  note: null
+patterns:
+  scan: Totalsegmentator_dataset_v300/{SampleID}/ct.nii.gz
+  mask: Totalsegmentator_dataset_v300/{SampleID}/segmentations/{ROIName}.nii.gz
+modality:
+  constant: CT
+body_part: null
+roi_names:
+  placeholder: ROIName
+metadata:
+  file: Totalsegmentator_dataset_v300/meta.csv
+  format: csv
+  sep: ";"
+  join:
+    index_col: SampleID
+    metadata_col: image_id
+    extract: null
+  keep:
+    - age
+    - gender
+    - institute
+    - study_type
+    - split
+    - manufacturer
+    - scanner_model
+    - kvp
+    - convolution_kernel
+    - slice_thickness
+    - pathology
+    - pathology_location
+  rename:
+    age: PatientAge
+    gender: PatientSex
+    institute: InstitutionName
+    manufacturer: Manufacturer

@@ -1,0 +1,28 @@
+name: MSWAL
+category: human
+citation: 10.1007/978-3-032-04937-7_36
+homepage: https://huggingface.co/datasets/zhaodongwu/MSWAL
+description: >-
+  3D Multi-class Segmentation of Whole Abdominal Lesions Dataset. MSWAL
+  contains 694 CT scans (191,417 slices) from 694 patients at one hospital,
+  randomly split into a training set of 484 volumes and a testing set of 210
+  volumes, with annotations for seven lesion types: gallstones, kidney stones,
+  liver tumors, kidney tumors, pancreatic cancer, liver cysts, and kidney cysts.
+source:
+  source: huggingface
+  file_type: nifti
+  repo_id: zhaodongwu/MSWAL
+  revision: 62c286b05194bfad259de063878355766a6bed9d
+licence:
+  spdx: CC-BY-NC-4.0
+  evidence_url: https://huggingface.co/datasets/zhaodongwu/MSWAL/blob/62c286b05194bfad259de063878355766a6bed9d/dataset.json
+  checked_on: 2026-12-08
+  note: null
+patterns:
+  scan: imagesTr/MSWAL_{ImageID:d}_0000.nii.gz
+  mask: labelsTr/MSWAL_{ImageID:d}.nii.gz
+modality:
+  constant: CT
+body_part: ABDOMEN
+roi_names:
+  constant: "gallstone, kidney stone, liver tumor, kidney tumor, pancreatic cancer, liver cyst, kidney cyst"

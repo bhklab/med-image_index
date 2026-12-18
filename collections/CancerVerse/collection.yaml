@@ -1,0 +1,68 @@
+name: CancerVerse
+category: human
+citation: 10.1007/978-3-032-38470-6_8
+homepage: https://huggingface.co/datasets/BodyMaps/CancerVerse
+description: >-
+  CancerVerse is a longitudinal multimodal CT dataset for multicancer
+  screening: 24,422 CT scans from 14,599 patients, followed for up to 14.4
+  years, with voxel-wise tumor annotations for 13 cancer types in the pelvis,
+  abdomen, and chest, plus radiology reports and clinical variables. This
+  index pins the public release described as CancerVerse 3.5.1 (October 2026).
+source:
+  source: composite
+  file_type: nifti
+  sources:
+    - source: huggingface
+      file_type: nifti
+      repo_id: BodyMaps/CancerVerse
+      revision: c15802c28cb31b71dee2e680319d522b3bc4cbbf
+    - source: http
+      file_type: nifti
+      url: http://www.cs.jhu.edu/~zongwei/dataset/CancerVerse_Label.tar.gz
+licence:
+  spdx: CC-BY-NC-ND-4.0
+  evidence_url: https://huggingface.co/datasets/BodyMaps/CancerVerse
+  checked_on: 2026-12-07
+  note: null
+patterns:
+  scan: CancerVerse/{SampleID}/ct.nii.gz
+  mask: CancerVerse_Label/CancerVerse/CancerVerse/{SampleID}/segmentations/{ROIName}.nii.gz
+modality:
+  constant: CT
+body_part: CHESTABDPELVIS
+roi_names:
+  placeholder: ROIName
+metadata:
+  file: CancerVerse_dataset_metadata.csv
+  format: csv
+  sep: null
+  join:
+    index_col: SampleID
+    metadata_col: CancerVerse ID
+    extract: null
+  # Source column names. 2,470 rows have a report and identifiers only;
+  # sex, age, phase and the other clinical fields are blank in the CSV.
+  keep:
+    - CancerVerse ID
+    - Encrypted Accession Number
+    - Patient ID
+    - sex
+    - age
+    - phase
+    - exam_date
+    - scanner
+    - study_description
+    - series_description
+    - protocol_name
+    - icd10_code
+    - report
+patient_id:
+  column: Patient ID
+  evidence: >-
+    The dataset card reports 24,422 CT scans from 14,599 patients. Patient ID
+    has 14,599 distinct values across the 24,422 scans, with none blank.
+exclude:
+  - glob: CancerVerse/CancerVerse/*
+    reason: >-
+      Duplicate listing of CancerVerse_Label.tar.gz. The same mask paths
+      are also listed under CancerVerse_Label/, and only that form is indexed.

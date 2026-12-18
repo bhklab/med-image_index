@@ -1,11 +1,10 @@
+from functools import lru_cache
 from typing import Any
 
 import pandas as pd
 import pydicom
-from pydicom.datadict import dictionary_VR, tag_for_keyword
-import numpy as np
-from concurrent.futures import ThreadPoolExecutor
-from functools import lru_cache
+from pydicom.datadict import dictionary_VR
+
 
 def convert_element_to_int(element_str: str) -> int:
     """
@@ -90,8 +89,6 @@ def convert_int_to_element(combined_int: int) -> str:
     return combined_str
 
 
-
-
 # Pre-compute lookups for commonly used tags to avoid repeated calculations
 @lru_cache(maxsize=1024)
 def get_tag_info(element_str: str) -> tuple[int, str]:
@@ -100,7 +97,7 @@ def get_tag_info(element_str: str) -> tuple[int, str]:
         combined_int = convert_element_to_int(element_str)
         if combined_int == -1:
             return (-1, "Unknown")
-        
+
         # For metadata tags, we can determine VR quickly
         if combined_int >> 16 == 0x0002:
             # File meta tags have known VRs
@@ -119,26 +116,27 @@ def get_tag_info(element_str: str) -> tuple[int, str]:
                 VR = dictionary_VR(tag=combined_int)
             except KeyError:
                 VR = "Unknown"
-        
+
         return (combined_int, VR)
-    except:
+    except:  # noqa: E722
         return (-1, "Unknown")
+
 
 def convert_dicom_value_optimized(val: str, vr: str) -> Any:
     """Optimized value conversion with early returns for common cases"""
-    if val == '' or val is None:
+    if val == "" or val is None:
         return None
-    
+
     vr = vr.upper()
-    
+
     # Fast path for common VRs that don't need parsing
     if vr in {"PN", "LO", "SH", "UI", "DA", "TM", "CS", "AE", "AS"}:
         return val
-    
+
     # Handle multi-valued strings
-    if isinstance(val, str) and '\\' in val:
-        values = val.split('\\')
-        
+    if isinstance(val, str) and "\\" in val:
+        values = val.split("\\")
+
         if vr in {"IS", "SS", "US", "SL", "UL", "AT"}:
             return [int(v) for v in values]
         elif vr in {"DS", "FL", "FD"}:
@@ -154,11 +152,12 @@ def convert_dicom_value_optimized(val: str, vr: str) -> Any:
         elif vr in {"DS", "FL", "FD"}:
             return float(val)
         elif vr in {"OB", "OW", "OF", "UN", "OL"}:
-            if isinstance(val, str) and '\\' in val:
-                return bytes(int(v, 16) for v in val.split('\\'))
+            if isinstance(val, str) and "\\" in val:
+                return bytes(int(v, 16) for v in val.split("\\"))
             return bytes([int(val, 16)])
         else:
             return val
+
 
 def generateFileDatasetFromTags(tags_df: pd.DataFrame) -> pydicom.Dataset:
     """
@@ -166,38 +165,38 @@ def generateFileDatasetFromTags(tags_df: pd.DataFrame) -> pydicom.Dataset:
     """
     ds = pydicom.Dataset()
     ds.ensure_file_meta()
-    
+
     # Pre-allocate lists for batch processing
     tags = []
     values = []
     vrs = []
-    
+
     # Vectorize the initial processing
-    for element_str, data in zip(tags_df['element'], tags_df['data']):
+    for element_str, data in zip(tags_df["element"], tags_df["data"]):
         tag, vr = get_tag_info(element_str)
         if tag == -1 or vr == "Unknown":
             continue
-        
+
         # Handle special VR cases
         if vr == "US or SS":
             try:
                 # Try to convert to int to check sign
                 val_int = int(data)
                 vr = "SS" if val_int < 0 else "US"
-            except:
+            except:  # noqa: E722
                 vr = "US"  # Default to US if conversion fails
-        
+
         # Convert value based on VR
         try:
             value = convert_dicom_value_optimized(data, vr)
-        except:
+        except:  # noqa: E722, S112
             continue
-        
+
         # Store for batch addition
         tags.append(tag)
         values.append(value)
         vrs.append(vr)
-    
+
     # Batch add tags (more efficient than adding one by one)
     for tag, value, vr in zip(tags, values, vrs):
         try:
@@ -205,9 +204,9 @@ def generateFileDatasetFromTags(tags_df: pd.DataFrame) -> pydicom.Dataset:
                 ds.file_meta.add_new(tag=tag, VR=vr, value=value)
             else:
                 ds.add_new(tag=tag, VR=vr, value=value)
-        except:
+        except:  # noqa: E722, S112
             continue
-    
+
     # Add DICOM header
     ds.preamble = b"\0" * 128
     return ds

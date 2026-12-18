@@ -1,6 +1,7 @@
-import asyncio
 import json
 import logging
+import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
@@ -9,22 +10,13 @@ from typing import Literal
 import pandas as pd
 from imgnet.collections.store import IndexedDatasets
 from imgtools.dicom.crawl import Crawler
-from pydicom import dcmread
 from tabulate import tabulate
-from tcia_utils import idc, nbia
+from tcia_utils import nbia
 from tqdm import tqdm
 
-from imgindex.model import DicomIndex, validate_index
 from imgindex.parquet import csv_to_parquet
 from imgindex.tcia.tags import generateFileDatasetFromTags
 from imgindex.tcia.utils import convert_crawl_to_df, create_sample_ids_and_validate
-
-from concurrent.futures import ThreadPoolExecutor, as_completed
-from functools import partial
-import threading
-from tqdm import tqdm
-import math
-
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -48,7 +40,9 @@ def process_single_series(
     exist_strategy: Literal["skip", "overwrite"] = "skip",
 ) -> bool:
     """Download or reconstruct one series header DICOM. Returns True on success."""
-    out_file = output_path / collection / "images" / f"{series['SeriesInstanceUID']}.dcm"
+    out_file = (
+        output_path / collection / "images" / f"{series['SeriesInstanceUID']}.dcm"
+    )
     if exist_strategy == "skip" and out_file.exists():
         return True
 
@@ -63,7 +57,11 @@ def process_single_series(
             #     logger.warning("No SOP instances for series %s", series["SeriesInstanceUID"])
             #     return False
 
-            file = nbia.downloadSeries([series["SeriesInstanceUID"]], path=output_path / collection / "images", input_type='list')
+            file = nbia.downloadSeries(  # noqa: F841
+                [series["SeriesInstanceUID"]],
+                path=output_path / collection / "images",
+                input_type="list",
+            )
 
             #     client.query_bytes(
             #         NBIA_ENDPOINT.DOWNLOAD_IMAGE,
@@ -73,14 +71,16 @@ def process_single_series(
             #         },
             #     )
             # )
-            #ds = dcmread(file, stop_before_pixels=True, force=True)
+            # ds = dcmread(file, stop_before_pixels=True, force=True)
         else:
-            tags = nbia.getDicomTags(series["SeriesInstanceUID"], format = "df")
+            tags = nbia.getDicomTags(series["SeriesInstanceUID"], format="df")
             ds = generateFileDatasetFromTags(tags)
             ds.save_as(out_file, enforce_file_format=False)
         return True
-    except Exception as e:
-        logger.warning("Failed to process series %s: %s", series["SeriesInstanceUID"], e)
+    except Exception as e:  # noqa: BLE001
+        logger.warning(
+            "Failed to process series %s: %s", series["SeriesInstanceUID"], e
+        )
         return False
 
 
@@ -90,10 +90,7 @@ class IndexTCIA:
     TEMP_DIR_NAME = "temp"
     INDEX_DIR_NAME = "indexed_datasets"
 
-    def __init__(
-        self,
-        output_path: Path | str
-    ) -> None:
+    def __init__(self, output_path: Path | str) -> None:
         self.output_path = Path(output_path)
         self.store = IndexedDatasets(force_download=False)
 
@@ -152,7 +149,7 @@ class IndexTCIA:
         columns = ["Collection", "SeriesCount", "Size (GB)"]
         if not series:
             return pd.DataFrame(columns=columns)
-    
+
         df = pd.DataFrame(series)
         df["SeriesCount"] = 1
         summary = (
@@ -161,7 +158,7 @@ class IndexTCIA:
             .sum()
         )
 
-        summary["Size (GB)"] = df["FileSize"]/ 1000 ** 3
+        summary["Size (GB)"] = df["FileSize"] / 1000**3
         return summary[["Collection", "SeriesCount", "Size (GB)"]]
 
     def summarize_updates(self, since: str) -> TCIAUpdate:
@@ -181,12 +178,18 @@ class IndexTCIA:
 
         existing_df = self._build_collection_summary(existing_series)
         new_df = self._build_collection_summary(new_series)
-        existing_df.to_csv(self.output_path / "updated_collections_table.csv", index=False)
+        existing_df.to_csv(
+            self.output_path / "updated_collections_table.csv", index=False
+        )
         new_df.to_csv(self.output_path / "new_collections_table.csv", index=False)
 
         print("Updated Collections Table:")
         if not existing_df.empty:
-            print(tabulate(existing_df, headers="keys", tablefmt="github", showindex=False))
+            print(
+                tabulate(
+                    existing_df, headers="keys", tablefmt="github", showindex=False
+                )
+            )
         else:
             print("(No updated collections)")
 
@@ -211,33 +214,36 @@ class IndexTCIA:
     def apply_updates(self, update: TCIAUpdate) -> None:
         """Download series from `update` and crawl non-empty collection dirs."""
         collections = [
-            collection
-            for collection, series in update.by_collection.items()
-            if series
+            collection for collection, series in update.by_collection.items() if series
         ]
         self._ensure_collection_dirs(collections)
         for collection in collections:
             self.process_series(update.by_collection[collection], collection)
         self.crawl_collections(collections)
 
-    def process_series(self, series_list: list[dict], collection: str, max_workers: int = 32) -> None:
+    def process_series(
+        self, series_list: list[dict], collection: str, max_workers: int = 32
+    ) -> None:
         """Process all series in one collection with multithreading and chunking."""
-        
+
         process_func = partial(
             process_single_series,
             output_path=self.temp_path,
             exist_strategy="skip",
         )
-        
+
         # Thread-safe counters
         successful = 0
         failed = 0
         lock = threading.Lock()
-        
+
         # Split into chunks for better memory management
         chunk_size = max(1, len(series_list) // max_workers)
-        chunks = [series_list[i:i + chunk_size] for i in range(0, len(series_list), chunk_size)]
-        
+        chunks = [
+            series_list[i : i + chunk_size]
+            for i in range(0, len(series_list), chunk_size)
+        ]
+
         def process_chunk(chunk: list[dict]) -> tuple[int, int]:
             """Process a chunk of series."""
             local_success = 0
@@ -248,7 +254,7 @@ class IndexTCIA:
                         local_success += 1
                     else:
                         local_failed += 1
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001
                     logger.error(
                         "Error processing series %s: %s",
                         series.get("SeriesInstanceUID"),
@@ -256,11 +262,11 @@ class IndexTCIA:
                     )
                     local_failed += 1
             return local_success, local_failed
-        
+
         # Process chunks in parallel
         with ThreadPoolExecutor(max_workers=max_workers) as executor:
             futures = [executor.submit(process_chunk, chunk) for chunk in chunks]
-            
+
             with tqdm(
                 total=len(series_list),
                 desc=f"Processing {collection}",
@@ -312,23 +318,18 @@ class IndexTCIA:
             self.apply_updates(update)
 
         for collection in update.by_collection:
-
-            
             crawl_dir = self.temp_path / collection
             with (crawl_dir / "crawl_db.json").open("r") as f:
                 crawl_db = json.load(f)
 
             main_db = convert_crawl_to_df(crawl_db)
-            
 
-            
             if collection in self.store.collections:
                 old_df = self.store.get_collection(collection).index
                 main_db = pd.concat([main_db, old_df], ignore_index=True)
-            main_db = main_db.drop_duplicates(subset=['SeriesInstanceUID'])
-            
+            main_db = main_db.drop_duplicates(subset=["SeriesInstanceUID"])
+
             updated_index = create_sample_ids_and_validate(updated_df=main_db)
-            
 
             # for col in updated_index.columns:
             #     updated_index[col] = updated_index[col].astype(str)
@@ -348,6 +349,6 @@ class IndexTCIA:
 
 
 if __name__ == "__main__":
-    #nbia.downloadSeries(['1.2.826.0.1.534147.756.812677238.20221113689505.4'], path="tempdatalalala", input_type='list')
+    # nbia.downloadSeries(['1.2.826.0.1.534147.756.812677238.20221113689505.4'], path="tempdatalalala", input_type='list')
     index = IndexTCIA(output_path="data/tcia/index")
     index.run(since="2025/09/01", apply=False)
