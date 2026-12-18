@@ -39,6 +39,8 @@ Distinct ROI names: 3
 
 Unmatched NIfTI members: 0
 
+Files matched by both scan and mask patterns: 0
+
 Non-NIfTI members ignored: 5
 
 Excluded: 0
