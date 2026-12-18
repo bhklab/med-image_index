@@ -47,7 +47,7 @@ blind = ["blind"]
 
 [pypi-dependencies]
 med-image-index = { path = ".", editable = true }
-med-imagenet = { git = "https://github.com/bhklab/med-imagenet.git", rev = "407eca43653d98dade354408abbb5568b3f193df" }
+med-imagenet = { git = "https://github.com/bhklab/med-imagenet.git", rev = "311c470efa153b469702f863970e90df2ddc0fbf" }
 med-imagetools = "==2.18.1"
 nbia-toolkit = { git = "https://github.com/bhklab/nbia-toolkit.git", rev = "350ec55061732fbf3e747ecac711130975650901" }
 tcia_utils = "<3.2.0"

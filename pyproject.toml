@@ -20,7 +20,7 @@ dependencies = [
 packages = ["src/imgindex"]
 
 [tool.uv.sources]
-med-imagenet = { git = "https://github.com/bhklab/med-imagenet.git", rev = "407eca43653d98dade354408abbb5568b3f193df" }
+med-imagenet = { git = "https://github.com/bhklab/med-imagenet.git", rev = "311c470efa153b469702f863970e90df2ddc0fbf" }
 
 [tool.ruff]
 line-length = 88

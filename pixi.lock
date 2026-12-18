@@ -62,7 +62,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/tzdata-2026e-h5d301ff_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/unrar-0.4-pyhd8ed1ab_2.conda
       - pypi: ./
-      - pypi: git+https://github.com/bhklab/med-imagenet.git?rev=407eca43653d98dade354408abbb5568b3f193df#407eca43653d98dade354408abbb5568b3f193df
+      - pypi: git+https://github.com/bhklab/med-imagenet.git?rev=311c470efa153b469702f863970e90df2ddc0fbf#311c470efa153b469702f863970e90df2ddc0fbf
       - pypi: git+https://github.com/bhklab/nbia-toolkit.git?rev=350ec55061732fbf3e747ecac711130975650901#350ec55061732fbf3e747ecac711130975650901
       - pypi: https://files.pythonhosted.org/packages/01/8e/1e35281b8ab6d5d72ebe9911edcdffa3f36b04ed9d51dec6dd140396e220/scipy-1.17.1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/04/4b/29cac41a4d98d144bf5f6d33995617b185d14b22401f75ca86f384e87ff1/h11-0.16.0-py3-none-any.whl
@@ -208,7 +208,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/tk-8.6.13-hbeba79b_4.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/unzip-6.0-h6caf38d_4.conda
       - pypi: ./
-      - pypi: git+https://github.com/bhklab/med-imagenet.git?rev=407eca43653d98dade354408abbb5568b3f193df#407eca43653d98dade354408abbb5568b3f193df
+      - pypi: git+https://github.com/bhklab/med-imagenet.git?rev=311c470efa153b469702f863970e90df2ddc0fbf#311c470efa153b469702f863970e90df2ddc0fbf
       - pypi: git+https://github.com/bhklab/nbia-toolkit.git?rev=350ec55061732fbf3e747ecac711130975650901#350ec55061732fbf3e747ecac711130975650901
       - pypi: https://files.pythonhosted.org/packages/04/4b/29cac41a4d98d144bf5f6d33995617b185d14b22401f75ca86f384e87ff1/h11-0.16.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/05/d1/8952806fbf9583004ab479d8f58a9496c3d35f6b6009ddd458bdd9978eaf/dpath-2.2.0-py3-none-any.whl
@@ -367,7 +367,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/tzdata-2026c-h151e31d_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/unrar-0.4-pyhd8ed1ab_2.conda
       - pypi: ./
-      - pypi: git+https://github.com/bhklab/med-imagenet.git?rev=407eca43653d98dade354408abbb5568b3f193df#407eca43653d98dade354408abbb5568b3f193df
+      - pypi: git+https://github.com/bhklab/med-imagenet.git?rev=311c470efa153b469702f863970e90df2ddc0fbf#311c470efa153b469702f863970e90df2ddc0fbf
       - pypi: git+https://github.com/bhklab/nbia-toolkit.git?rev=350ec55061732fbf3e747ecac711130975650901#350ec55061732fbf3e747ecac711130975650901
       - pypi: https://files.pythonhosted.org/packages/01/8e/1e35281b8ab6d5d72ebe9911edcdffa3f36b04ed9d51dec6dd140396e220/scipy-1.17.1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/04/4b/29cac41a4d98d144bf5f6d33995617b185d14b22401f75ca86f384e87ff1/h11-0.16.0-py3-none-any.whl
@@ -512,7 +512,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/tk-8.6.13-hd3d0363_3.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/unzip-6.0-h6caf38d_4.conda
       - pypi: ./
-      - pypi: git+https://github.com/bhklab/med-imagenet.git?rev=407eca43653d98dade354408abbb5568b3f193df#407eca43653d98dade354408abbb5568b3f193df
+      - pypi: git+https://github.com/bhklab/med-imagenet.git?rev=311c470efa153b469702f863970e90df2ddc0fbf#311c470efa153b469702f863970e90df2ddc0fbf
       - pypi: git+https://github.com/bhklab/nbia-toolkit.git?rev=350ec55061732fbf3e747ecac711130975650901#350ec55061732fbf3e747ecac711130975650901
       - pypi: https://files.pythonhosted.org/packages/04/4b/29cac41a4d98d144bf5f6d33995617b185d14b22401f75ca86f384e87ff1/h11-0.16.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/05/d1/8952806fbf9583004ab479d8f58a9496c3d35f6b6009ddd458bdd9978eaf/dpath-2.2.0-py3-none-any.whl
@@ -782,7 +782,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/websocket-client-1.9.2-pyh5ded981_1.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/zipp-4.1.2-pyh5ded981_0.conda
       - pypi: ./
-      - pypi: git+https://github.com/bhklab/med-imagenet.git?rev=407eca43653d98dade354408abbb5568b3f193df#407eca43653d98dade354408abbb5568b3f193df
+      - pypi: git+https://github.com/bhklab/med-imagenet.git?rev=311c470efa153b469702f863970e90df2ddc0fbf#311c470efa153b469702f863970e90df2ddc0fbf
       - pypi: git+https://github.com/bhklab/nbia-toolkit.git?rev=350ec55061732fbf3e747ecac711130975650901#350ec55061732fbf3e747ecac711130975650901
       - pypi: https://files.pythonhosted.org/packages/01/8e/1e35281b8ab6d5d72ebe9911edcdffa3f36b04ed9d51dec6dd140396e220/scipy-1.17.1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/05/d1/8952806fbf9583004ab479d8f58a9496c3d35f6b6009ddd458bdd9978eaf/dpath-2.2.0-py3-none-any.whl
@@ -1019,7 +1019,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/yaml-0.2.7-h4c53d1a_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/zeromq-4.3.5-h6eb0046_12.conda
       - pypi: ./
-      - pypi: git+https://github.com/bhklab/med-imagenet.git?rev=407eca43653d98dade354408abbb5568b3f193df#407eca43653d98dade354408abbb5568b3f193df
+      - pypi: git+https://github.com/bhklab/med-imagenet.git?rev=311c470efa153b469702f863970e90df2ddc0fbf#311c470efa153b469702f863970e90df2ddc0fbf
       - pypi: git+https://github.com/bhklab/nbia-toolkit.git?rev=350ec55061732fbf3e747ecac711130975650901#350ec55061732fbf3e747ecac711130975650901
       - pypi: https://files.pythonhosted.org/packages/05/d1/8952806fbf9583004ab479d8f58a9496c3d35f6b6009ddd458bdd9978eaf/dpath-2.2.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/05/e8/108d641e8cc7f1a2bb8745132ba433569dfff6301cac77a0942e2f7f1ae1/pybytesize-0.8.1-py3-none-any.whl
@@ -4905,12 +4905,12 @@ packages:
 - pypi: ./
   name: med-image-index
   requires_dist:
-  - med-imagenet @ git+https://github.com/bhklab/med-imagenet.git@407eca43653d98dade354408abbb5568b3f193df
+  - med-imagenet @ git+https://github.com/bhklab/med-imagenet.git@311c470efa153b469702f863970e90df2ddc0fbf
   - med-imagetools
   - pandera>=0.30.1
   - pyyaml
   requires_python: '>=3.10'
-- pypi: git+https://github.com/bhklab/med-imagenet.git?rev=407eca43653d98dade354408abbb5568b3f193df#407eca43653d98dade354408abbb5568b3f193df
+- pypi: git+https://github.com/bhklab/med-imagenet.git?rev=311c470efa153b469702f863970e90df2ddc0fbf#311c470efa153b469702f863970e90df2ddc0fbf
   name: med-imagenet
   version: 0.4.2
   requires_dist:
